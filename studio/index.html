@@ -1,0 +1,1861 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>CORVUS — Aerodynamic Studio</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+        href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@500;600;700&family=Space+Grotesk:wght@600;700&display=swap"
+        rel="stylesheet" />
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+    <style>
+        :root {
+            --bg-canvas: #07090e;
+            --bg-surface: #0d111a;
+            --bg-elevated: #131926;
+            --bg-input: #090c13;
+            --border: #1f2839;
+            --border-strong: #2f3c55;
+            --text-primary: #f8fafc;
+            --text-secondary: #94a3b8;
+            --text-muted: #64748b;
+            --cyan: #38bdf8;
+            --amber: #f59e0b;
+            --emerald: #10b981;
+            --rose: #f43f5e;
+            --violet: #a78bfa;
+        }
+
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+        }
+
+        body {
+            background: var(--bg-canvas);
+            color: var(--text-primary);
+            font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+            display: grid;
+            grid-template-columns: 390px 1fr;
+            height: 100vh;
+            overflow: hidden;
+            -webkit-font-smoothing: antialiased;
+        }
+
+        /* Left Engineering Control Panel */
+        aside {
+            background: var(--bg-surface);
+            border-right: 1px solid var(--border);
+            padding: 24px 24px 18px;
+            display: flex;
+            flex-direction: column;
+            justify-content: space-between;
+            gap: 14px;
+            overflow-y: auto;
+        }
+
+        .brand-header {
+            padding-bottom: 16px;
+            border-bottom: 1px solid var(--border);
+        }
+
+        .brand-title {
+            font-family: 'Space Grotesk', sans-serif;
+            font-size: 32px;
+            font-weight: 700;
+            letter-spacing: 0.08em;
+            line-height: 1;
+            color: #ffffff;
+        }
+
+        .brand-sub {
+            font-size: 14px;
+            font-weight: 500;
+            color: var(--text-secondary);
+            margin-top: 6px;
+            letter-spacing: 0.01em;
+        }
+
+        .section-group {
+            display: flex;
+            flex-direction: column;
+            gap: 14px;
+        }
+
+        .panel-box {
+            background: var(--bg-elevated);
+            border: 1px solid var(--border);
+            border-radius: 10px;
+            padding: 15px 16px;
+        }
+
+        .section-heading {
+            font-family: 'Space Grotesk', sans-serif;
+            font-size: 15px;
+            font-weight: 700;
+            color: var(--text-primary);
+            margin-bottom: 12px;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+        }
+
+        .section-heading small {
+            font-family: 'JetBrains Mono', monospace;
+            font-size: 11px;
+            font-weight: 500;
+            color: var(--text-muted);
+        }
+
+        .slider-row {
+            margin-bottom: 12px;
+        }
+
+        .slider-row:last-child {
+            margin-bottom: 0;
+        }
+
+        .slider-meta {
+            display: flex;
+            justify-content: space-between;
+            align-items: baseline;
+            margin-bottom: 6px;
+        }
+
+        .slider-meta label {
+            font-size: 13.5px;
+            font-weight: 500;
+            color: var(--text-secondary);
+        }
+
+        .slider-meta .val {
+            font-family: 'JetBrains Mono', monospace;
+            font-size: 14px;
+            font-weight: 700;
+            color: var(--text-primary);
+        }
+
+        input[type="range"] {
+            -webkit-appearance: none;
+            width: 100%;
+            height: 6px;
+            border-radius: 99px;
+            background: #222c40;
+            outline: none;
+            cursor: pointer;
+        }
+
+        input[type="range"]::-webkit-slider-thumb {
+            -webkit-appearance: none;
+            width: 16px;
+            height: 16px;
+            border-radius: 50%;
+            background: #ffffff;
+            border: 3px solid var(--cyan);
+            box-shadow: 0 2px 6px rgba(0, 0, 0, 0.55);
+        }
+
+        .select-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 10px;
+        }
+
+        .field-select {
+            display: flex;
+            flex-direction: column;
+            gap: 6px;
+        }
+
+        .field-select.full {
+            grid-column: span 2;
+        }
+
+        .field-select label {
+            font-size: 12.5px;
+            font-weight: 500;
+            color: var(--text-secondary);
+        }
+
+        select {
+            background: var(--bg-input);
+            color: var(--text-primary);
+            border: 1px solid var(--border-strong);
+            border-radius: 7px;
+            padding: 8px 10px;
+            font-family: 'Inter', sans-serif;
+            font-size: 13.5px;
+            font-weight: 500;
+            outline: none;
+            cursor: pointer;
+        }
+
+        select:focus {
+            border-color: var(--cyan);
+        }
+
+        .layer-toggles {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 8px;
+            margin-top: 10px;
+        }
+
+        .toggle-chip {
+            background: var(--bg-input);
+            border: 1px solid var(--border);
+            color: var(--text-secondary);
+            border-radius: 7px;
+            padding: 8px 10px;
+            font-size: 12.5px;
+            font-weight: 600;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            transition: all 0.14s ease;
+            user-select: none;
+        }
+
+        .toggle-chip .dot {
+            width: 8px;
+            height: 8px;
+            border-radius: 50%;
+            background: var(--text-muted);
+            flex-shrink: 0;
+        }
+
+        .toggle-chip.active {
+            background: rgba(56, 189, 248, 0.1);
+            border-color: rgba(56, 189, 248, 0.45);
+            color: var(--text-primary);
+        }
+
+        .toggle-chip.active .dot {
+            background: var(--cyan);
+            box-shadow: 0 0 8px var(--cyan);
+        }
+
+        .btn-stack {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 9px;
+            margin-top: 10px;
+        }
+
+        button {
+            background: var(--bg-input);
+            color: var(--text-primary);
+            border: 1px solid var(--border-strong);
+            border-radius: 8px;
+            padding: 10px 12px;
+            font-family: 'Inter', sans-serif;
+            font-size: 13px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.14s ease;
+        }
+
+        button:hover {
+            border-color: var(--cyan);
+            background: #172033;
+        }
+
+        button.btn-primary {
+            grid-column: span 2;
+            background: #0284c7;
+            border-color: #38bdf8;
+            color: #ffffff;
+            font-size: 14px;
+            padding: 11px 14px;
+        }
+
+        button.btn-primary:hover {
+            background: #0369a1;
+        }
+
+        .status-footer {
+            font-family: 'JetBrains Mono', monospace;
+            font-size: 11.5px;
+            color: var(--text-secondary);
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            padding-top: 4px;
+        }
+
+        .status-dot {
+            width: 8px;
+            height: 8px;
+            border-radius: 50%;
+            background: var(--emerald);
+            box-shadow: 0 0 8px var(--emerald);
+            flex-shrink: 0;
+        }
+
+        /* Main Workspace */
+        main {
+            display: grid;
+            grid-template-rows: 92px 1.48fr 1fr;
+            gap: 14px;
+            padding: 16px 20px;
+            overflow: hidden;
+        }
+
+        .kpi-strip {
+            display: grid;
+            grid-template-columns: repeat(6, 1fr);
+            gap: 12px;
+        }
+
+        .kpi-card {
+            background: var(--bg-surface);
+            border: 1px solid var(--border);
+            border-radius: 10px;
+            padding: 12px 16px;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+        }
+
+        .kpi-label {
+            font-size: 12.5px;
+            font-weight: 600;
+            color: var(--text-secondary);
+        }
+
+        .kpi-value {
+            font-family: 'JetBrains Mono', monospace;
+            font-size: 26px;
+            font-weight: 700;
+            color: var(--text-primary);
+            margin-top: 2px;
+            letter-spacing: -0.02em;
+        }
+
+        .kpi-sub {
+            font-family: 'JetBrains Mono', monospace;
+            font-size: 11px;
+            color: var(--text-muted);
+            margin-top: 1px;
+        }
+
+        .viewport-panel {
+            background: var(--bg-surface);
+            border: 1px solid var(--border);
+            border-radius: 12px;
+            display: flex;
+            flex-direction: column;
+            overflow: hidden;
+            position: relative;
+        }
+
+        .vp-header {
+            height: 46px;
+            padding: 0 16px;
+            border-bottom: 1px solid var(--border);
+            background: rgba(13, 17, 26, 0.95);
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            flex-shrink: 0;
+        }
+
+        .vp-title {
+            font-family: 'Space Grotesk', sans-serif;
+            font-size: 15.5px;
+            font-weight: 700;
+            color: var(--text-primary);
+            display: flex;
+            align-items: center;
+            gap: 12px;
+        }
+
+        .segmented {
+            display: inline-flex;
+            background: var(--bg-input);
+            border: 1px solid var(--border-strong);
+            border-radius: 8px;
+            padding: 3px;
+            gap: 3px;
+        }
+
+        .seg-btn {
+            padding: 5px 12px;
+            border: none;
+            background: transparent;
+            color: var(--text-secondary);
+            font-size: 12.5px;
+            font-weight: 600;
+            border-radius: 6px;
+            cursor: pointer;
+        }
+
+        .seg-btn.active {
+            background: #1e293b;
+            color: #ffffff;
+            box-shadow: 0 1px 4px rgba(0, 0, 0, 0.4);
+        }
+
+        .vp-tools {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+        }
+
+        .legend-pill {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            font-family: 'JetBrains Mono', monospace;
+            font-size: 12px;
+            color: var(--text-secondary);
+        }
+
+        .grad-bar {
+            width: 112px;
+            height: 9px;
+            border-radius: 4px;
+            border: 1px solid var(--border-strong);
+        }
+
+        .mini-btn {
+            padding: 5px 11px;
+            font-size: 12.5px;
+            border-radius: 6px;
+        }
+
+        .canvas-wrap {
+            position: relative;
+            flex: 1;
+            width: 100%;
+            height: 100%;
+            overflow: hidden;
+        }
+
+        canvas,
+        #threeContainer {
+            width: 100%;
+            height: 100%;
+            display: block;
+        }
+
+        #threeContainer {
+            position: absolute;
+            inset: 0;
+            display: none;
+            cursor: grab;
+        }
+
+        #threeContainer:active {
+            cursor: grabbing;
+        }
+
+        .floating-probe {
+            position: absolute;
+            bottom: 12px;
+            left: 14px;
+            background: rgba(8, 10, 15, 0.88);
+            backdrop-filter: blur(8px);
+            border: 1px solid var(--border-strong);
+            border-radius: 7px;
+            padding: 6px 12px;
+            font-family: 'JetBrains Mono', monospace;
+            font-size: 12px;
+            color: var(--text-primary);
+            pointer-events: none;
+            z-index: 4;
+        }
+
+        .floating-hint {
+            position: absolute;
+            bottom: 12px;
+            right: 14px;
+            background: rgba(8, 10, 15, 0.82);
+            border: 1px solid var(--border);
+            border-radius: 7px;
+            padding: 6px 11px;
+            font-size: 12px;
+            color: var(--text-secondary);
+            pointer-events: none;
+            z-index: 4;
+        }
+    </style>
+</head>
+
+<body>
+    <aside>
+        <div class="section-group">
+            <div class="brand-header">
+                <div class="brand-title">CORVUS</div>
+                <div class="brand-sub">Aerodynamic Studio</div>
+            </div>
+
+            <div class="panel-box">
+                <div class="section-heading">
+                    <span>Freestream Conditions</span>
+                    <small>Compressible Panel</small>
+                </div>
+                <div class="slider-row">
+                    <div class="slider-meta">
+                        <label for="mach">Mach Number (M∞)</label>
+                        <span class="val" id="v-mach">0.65</span>
+                    </div>
+                    <input type="range" id="mach" min="0.15" max="0.86" step="0.01" value="0.65" />
+                </div>
+                <div class="slider-row">
+                    <div class="slider-meta">
+                        <label for="alpha">Angle of Attack (α)</label>
+                        <span class="val" id="v-alpha">2.50°</span>
+                    </div>
+                    <input type="range" id="alpha" min="-4.0" max="12.0" step="0.25" value="2.5" />
+                </div>
+                <div class="slider-row">
+                    <div class="slider-meta">
+                        <label for="re">Reynolds Number</label>
+                        <span class="val" id="v-re">4.5 × 10⁶</span>
+                    </div>
+                    <input type="range" id="re" min="0.5" max="12.0" step="0.5" value="4.5" />
+                </div>
+            </div>
+
+            <div class="panel-box">
+                <div class="section-heading">
+                    <span>CST Airfoil Geometry</span>
+                    <small>12-DoF Bernstein</small>
+                </div>
+                <div class="select-grid" style="margin-bottom: 11px;">
+                    <div class="field-select full">
+                        <label for="presetSelect">Airfoil Baseline Profile</label>
+                        <select id="presetSelect">
+                            <option value="naca0012" selected>NACA 0012 — Symmetric Reference</option>
+                            <option value="naca2412">NACA 2412 — Cambered General Aviation</option>
+                            <option value="rae2822">RAE 2822 — Transonic Supercritical</option>
+                            <option value="sc20714">NASA SC(2)-0714 — Aft-Loaded Transport</option>
+                        </select>
+                    </div>
+                </div>
+                <div class="slider-row">
+                    <div class="slider-meta">
+                        <label for="camber">Camber Offset (Δw)</label>
+                        <span class="val" id="v-camber">0.000</span>
+                    </div>
+                    <input type="range" id="camber" min="-0.025" max="0.065" step="0.002" value="0.000" />
+                </div>
+                <div class="slider-row">
+                    <div class="slider-meta">
+                        <label for="thick">Thickness Scale</label>
+                        <span class="val" id="v-thick">1.00×</span>
+                    </div>
+                    <input type="range" id="thick" min="0.75" max="1.35" step="0.02" value="1.00" />
+                </div>
+            </div>
+
+            <div class="panel-box">
+                <div class="section-heading">
+                    <span>Field & 3D Visualization</span>
+                </div>
+                <div class="select-grid">
+                    <div class="field-select">
+                        <label for="fieldSelect">Scalar Field</label>
+                        <select id="fieldSelect">
+                            <option value="cp" selected>Pressure Coeff (Cp)</option>
+                            <option value="mach">Local Mach (M)</option>
+                            <option value="speed">Velocity |U|/U∞</option>
+                            <option value="vorticity">Wake Vorticity (ωz)</option>
+                        </select>
+                    </div>
+                    <div class="field-select">
+                        <label for="cmapSelect">Color Map</label>
+                        <select id="cmapSelect">
+                            <option value="turbo" selected>Spectral Turbo</option>
+                            <option value="viridis">Viridis Emerald</option>
+                            <option value="inferno">Solar Inferno</option>
+                            <option value="coolwarm">Aero Diverging</option>
+                        </select>
+                    </div>
+                </div>
+                <div class="layer-toggles">
+                    <div class="toggle-chip active" id="tog-vines"><span class="dot"></span>Chromatic Vines</div>
+                    <div class="toggle-chip active" id="tog-mushrooms"><span class="dot"></span>Vortex Dipoles</div>
+                    <div class="toggle-chip active" id="tog-nodes"><span class="dot"></span>CST Handles</div>
+                    <div class="toggle-chip active" id="tog-bl"><span class="dot"></span>Boundary Layer</div>
+                </div>
+            </div>
+
+            <div class="panel-box">
+                <div class="section-heading">
+                    <span>Inverse Shape Optimization</span>
+                    <small>Autograd L/D</small>
+                </div>
+                <div class="slider-row">
+                    <div class="slider-meta">
+                        <label for="mintc">Minimum Structural (t/c)</label>
+                        <span class="val" id="v-mintc">0.115</span>
+                    </div>
+                    <input type="range" id="mintc" min="0.08" max="0.16" step="0.005" value="0.115" />
+                </div>
+                <div class="btn-stack">
+                    <button class="btn-primary" id="btn-opt">Optimize Airfoil Efficiency (L/D)</button>
+                    <button id="btn-reset">Reset Profile</button>
+                    <button id="btn-dat">Export Selig .dat</button>
+                </div>
+            </div>
+        </div>
+
+        <div class="status-footer">
+            <span class="status-dot"></span>
+            <span id="status">Ready · Drag gold/cyan CST handles on wing or click flow</span>
+        </div>
+    </aside>
+
+    <main>
+        <section class="kpi-strip">
+            <div class="kpi-card">
+                <div class="kpi-label">Lift Coefficient (Cl)</div>
+                <div class="kpi-value" style="color:var(--cyan)" id="k-cl">—</div>
+                <div class="kpi-sub" id="k-cl-sub">Kutta condition</div>
+            </div>
+            <div class="kpi-card">
+                <div class="kpi-label">Drag Coefficient (Cd)</div>
+                <div class="kpi-value" style="color:var(--rose)" id="k-cd">—</div>
+                <div class="kpi-sub" id="k-cd-sub">viscous + wave</div>
+            </div>
+            <div class="kpi-card">
+                <div class="kpi-label">Lift-to-Drag (L/D)</div>
+                <div class="kpi-value" style="color:var(--amber)" id="k-ld">—</div>
+                <div class="kpi-sub">aerodynamic efficiency</div>
+            </div>
+            <div class="kpi-card">
+                <div class="kpi-label">Peak Local Mach</div>
+                <div class="kpi-value" style="color:var(--violet)" id="k-mmax">—</div>
+                <div class="kpi-sub" id="k-cpcrit">Cp* = —</div>
+            </div>
+            <div class="kpi-card">
+                <div class="kpi-label">Max Thickness (t/c)</div>
+                <div class="kpi-value" style="color:var(--emerald)" id="k-tc">—</div>
+                <div class="kpi-sub">CST order-5</div>
+            </div>
+            <div class="kpi-card">
+                <div class="kpi-label">Solve Latency</div>
+                <div class="kpi-value" id="k-ms">—</div>
+                <div class="kpi-sub">60 FPS stream</div>
+            </div>
+        </section>
+
+        <section class="viewport-panel">
+            <div class="vp-header">
+                <div class="vp-title">
+                    <span>Flow Field & Structural Geometry</span>
+                    <div class="segmented" id="viewModeSwitch">
+                        <button class="seg-btn active" data-mode="2d">2D Wind Tunnel</button>
+                        <button class="seg-btn" data-mode="3d">3D Swept Wing (WebGL)</button>
+                    </div>
+                </div>
+                <div class="vp-tools">
+                    <div class="legend-pill">
+                        <span id="leg-min">-1.6</span>
+                        <div class="grad-bar" id="gradStrip"></div>
+                        <span id="leg-max">+1.0</span>
+                    </div>
+                    <button class="mini-btn" id="btn-clear-vortices">Clear Vortices</button>
+                    <button class="mini-btn" id="btn-reset-cam">Reset View</button>
+                </div>
+            </div>
+            <div class="canvas-wrap">
+                <canvas id="flowCanvas"></canvas>
+                <div id="threeContainer"></div>
+                <div class="floating-probe" id="probeHud">x/c: — · y/c: — · Cp: — · M: — · ωz: —</div>
+                <div class="floating-hint" id="viewportHint">Drag CST nodes to sculpt airfoil · Click tunnel to inject
+                    vortex dipoles · Scroll to zoom</div>
+            </div>
+        </section>
+
+        <section class="viewport-panel">
+            <div class="vp-header">
+                <div class="vp-title">
+                    <span>Aerodynamic Graphwork</span>
+                    <div class="segmented" id="graphTabSwitch">
+                        <button class="seg-btn active" data-tab="cp">Surface Pressure (−Cp vs. x/c)</button>
+                        <button class="seg-btn" data-tab="polar">Lift & Drag Polar (Cl / Cd vs. α)</button>
+                        <button class="seg-btn" data-tab="bl">Boundary Layer (Cf & δ* vs. x/c)</button>
+                    </div>
+                </div>
+                <div class="vp-tools">
+                    <span class="legend-pill" id="graphHud">Hover plot to inspect aerodynamic stations</span>
+                </div>
+            </div>
+            <div class="canvas-wrap">
+                <canvas id="graphCanvas"></canvas>
+            </div>
+        </section>
+    </main>
+
+    <script>
+        const PRESETS = {
+            naca0012: [0.171, 0.158, 0.145, 0.135, 0.125, 0.118, 0.171, 0.158, 0.145, 0.135, 0.125, 0.118],
+            naca2412: [0.188, 0.205, 0.198, 0.182, 0.165, 0.148, 0.152, 0.115, 0.102, 0.098, 0.095, 0.092],
+            rae2822: [0.165, 0.178, 0.192, 0.204, 0.195, 0.162, 0.162, 0.155, 0.138, 0.105, 0.072, 0.055],
+            sc20714: [0.195, 0.215, 0.222, 0.230, 0.245, 0.210, 0.185, 0.168, 0.142, 0.095, 0.048, 0.032],
+        };
+
+        let basePresetWeights = [...PRESETS.naca0012];
+        let currentWeights = [...basePresetWeights];
+        let baselineCp = null;
+        let flowState = null;
+        let animTime = 0;
+        let fetchTimer = null;
+        let hoverChordX = null;
+
+        const viewCfg = {
+            mode: "2d",
+            graphTab: "cp",
+            field: "cp",
+            cmap: "turbo",
+            vines: true,
+            mushrooms: true,
+            nodes: true,
+            bl: true,
+        };
+
+        const cam = {
+            zoom: 1.0, panX: 0.0, panY: 0.0,
+            isPanning: false, isInjecting: false,
+            dragHandleIdx: -1,
+            lastX: 0, lastY: 0, lastInjectTime: 0,
+        };
+
+        // CST Bernstein control handle chord positions (k = 0..5)
+        const HANDLE_X = [0.06, 0.20, 0.38, 0.58, 0.78, 0.93];
+        const HANDLE_CLASS = HANDLE_X.map((x) => Math.sqrt(x) * (1.0 - x));
+
+        let shedDipoles = [];
+        let userDipoles = [];
+        let wakeTracers = [];
+        let shedAccumulator = 0;
+
+        const NUM_LINES = 52;
+        const MAX_STEPS = 95;
+        const linePtsX = new Float32Array(NUM_LINES * MAX_STEPS);
+        const linePtsY = new Float32Array(NUM_LINES * MAX_STEPS);
+        const lineLengths = new Int32Array(NUM_LINES);
+
+        const el = (id) => document.getElementById(id);
+        const fieldBuffer = document.createElement("canvas");
+        const fieldCtx = fieldBuffer.getContext("2d");
+
+        function colormapRGB(t, cmap) {
+            t = Math.max(0, Math.min(1, t));
+            if (cmap === "viridis") {
+                const r = Math.round(255 * Math.min(1, Math.max(0, -0.35 + 1.65 * Math.pow(t, 1.35))));
+                const g = Math.round(255 * Math.sin(Math.PI * Math.pow(t, 0.78)) * 0.92 + 25 * t);
+                const b = Math.round(255 * (0.58 * (1 - t) + 0.35 * Math.sin(Math.PI * t)));
+                return [r, g, b];
+            }
+            if (cmap === "inferno") {
+                const r = Math.round(255 * Math.min(1, 1.55 * Math.pow(t, 0.75)));
+                const g = Math.round(255 * Math.pow(t, 1.85));
+                const b = Math.round(255 * (0.48 * Math.sin(Math.PI * t * 1.15) + 0.85 * Math.pow(Math.max(0, t - 0.65) / 0.35, 1.5)));
+                return [r, g, b];
+            }
+            if (cmap === "coolwarm") {
+                const r = Math.round(255 * Math.min(1, 0.18 + 1.45 * Math.pow(t, 0.85)));
+                const g = Math.round(255 * (0.22 + 0.74 * Math.sin(Math.PI * t)));
+                const b = Math.round(255 * Math.min(1, 0.18 + 1.45 * Math.pow(1 - t, 0.85)));
+                return [r, g, b];
+            }
+            const r = Math.round(255 * Math.max(0, Math.min(1, 0.135 + 4.6 * t - 11.2 * t * t + 11.4 * t * t * t - 4.1 * t * t * t * t)));
+            const g = Math.round(255 * Math.max(0, Math.min(1, 0.09 + 2.35 * t + 1.15 * t * t - 6.1 * t * t * t + 2.65 * t * t * t * t)));
+            const b = Math.round(255 * Math.max(0, Math.min(1, 0.23 + 5.2 * t - 15.1 * t * t + 13.5 * t * t * t - 3.7 * t * t * t * t)));
+            return [r, g, b];
+        }
+
+        function updateLegendGradient() {
+            const stops = [0, 0.25, 0.5, 0.75, 1].map((t) => {
+                const [r, g, b] = colormapRGB(t, viewCfg.cmap);
+                return `rgb(${r},${g},${b})`;
+            });
+            el("gradStrip").style.background = `linear-gradient(90deg, ${stops.join(",")})`;
+        }
+
+        function weightsFromSliders() {
+            const camber = parseFloat(el("camber").value);
+            const scale = parseFloat(el("thick").value);
+            const w = [...basePresetWeights];
+            for (let i = 0; i < 6; i++) {
+                w[i] = basePresetWeights[i] * scale + camber;
+                w[i + 6] = Math.max(0.03, basePresetWeights[i + 6] * scale - 0.65 * camber);
+            }
+            return w;
+        }
+
+        function syncLabels() {
+            el("v-mach").textContent = parseFloat(el("mach").value).toFixed(2);
+            el("v-alpha").textContent = parseFloat(el("alpha").value).toFixed(2) + "°";
+            el("v-re").textContent = parseFloat(el("re").value).toFixed(1) + " × 10⁶";
+            el("v-camber").textContent = parseFloat(el("camber").value).toFixed(3);
+            el("v-thick").textContent = parseFloat(el("thick").value).toFixed(2) + "×";
+            el("v-mintc").textContent = parseFloat(el("mintc").value).toFixed(3);
+        }
+
+        function physToScreen(x, y, W, H) {
+            const nx = (x + 0.35) / 2.00;
+            const ny = 1.0 - (y + 0.52) / 1.04;
+            return [
+                (nx - 0.5) * cam.zoom * W + 0.5 * W + cam.panX,
+                (ny - 0.5) * cam.zoom * H + 0.5 * H + cam.panY,
+            ];
+        }
+
+        function screenToPhys(sx, sy, W, H) {
+            const nx = (sx - 0.5 * W - cam.panX) / (cam.zoom * W) + 0.5;
+            const ny = (sy - 0.5 * H - cam.panY) / (cam.zoom * H) + 0.5;
+            return [nx * 2.00 - 0.35, (1.0 - ny) * 1.04 - 0.52];
+        }
+
+        // Compute 12 interactive CST control handle positions in physical coordinates
+        function getCSTHandles() {
+            const handles = [];
+            for (let k = 0; k < 6; k++) {
+                const x = HANDLE_X[k];
+                const c = HANDLE_CLASS[k];
+                // Upper handle (indices 0..5)
+                handles.push({ idx: k, x, y: c * currentWeights[k] * 1.35 + 0.018, isUpper: true });
+                // Lower handle (indices 6..11)
+                handles.push({ idx: k + 6, x, y: -c * currentWeights[k + 6] * 1.35 - 0.018, isUpper: false });
+            }
+            return handles;
+        }
+
+        function evalVelocity(x, y, out) {
+            if (!flowState) { out[0] = 1.0; out[1] = 0.0; out[2] = 1.0; return; }
+            const [rows, cols] = flowState.grid_shape;
+            const fx = ((x + 0.35) / 2.00) * (cols - 1);
+            const fy = ((y + 0.52) / 1.04) * (rows - 1);
+            const x0 = Math.max(0, Math.min(cols - 2, fx | 0));
+            const y0 = Math.max(0, Math.min(rows - 2, fy | 0));
+            const wx = Math.max(0, Math.min(1, fx - x0));
+            const wy = Math.max(0, Math.min(1, fy - y0));
+
+            const i00 = y0 * cols + x0;
+            const i10 = i00 + 1;
+            const i01 = i00 + cols;
+            const i11 = i01 + 1;
+
+            const w00 = (1 - wx) * (1 - wy), w10 = wx * (1 - wy), w01 = (1 - wx) * wy, w11 = wx * wy;
+            let u = w00 * flowState.grid_u[i00] + w10 * flowState.grid_u[i10] + w01 * flowState.grid_u[i01] + w11 * flowState.grid_u[i11];
+            let v = w00 * flowState.grid_v[i00] + w10 * flowState.grid_v[i10] + w01 * flowState.grid_v[i01] + w11 * flowState.grid_v[i11];
+            const sdf = w00 * flowState.grid_sdf[i00] + w10 * flowState.grid_sdf[i10] + w01 * flowState.grid_sdf[i01] + w11 * flowState.grid_sdf[i11];
+
+            if (viewCfg.mushrooms && sdf > 0.005) {
+                for (let d = 0; d < shedDipoles.length; d++) {
+                    const dip = shedDipoles[d];
+                    const rCoreSq = dip.radius * dip.radius;
+                    for (let lobe = -1; lobe <= 1; lobe += 2) {
+                        const yc = dip.y + lobe * dip.sep;
+                        const dx = x - dip.x, dy = y - yc;
+                        const r2 = dx * dx + dy * dy + 1e-6;
+                        if (r2 < 0.09) {
+                            const fac = ((lobe * dip.gamma) / (6.28318 * r2)) * (1.0 - Math.exp(-r2 / rCoreSq));
+                            u += -dy * fac;
+                            v += dx * fac;
+                        }
+                    }
+                }
+                for (let d = 0; d < userDipoles.length; d++) {
+                    const dip = userDipoles[d];
+                    const fade = 1.0 - dip.age / dip.maxAge;
+                    const rCore = dip.radius * (1.0 + 0.6 * (dip.age / dip.maxAge));
+                    const rCoreSq = rCore * rCore;
+                    for (let lobe = -1; lobe <= 1; lobe += 2) {
+                        const yc = dip.y + lobe * dip.sep;
+                        const dx = x - dip.x, dy = y - yc;
+                        const r2 = dx * dx + dy * dy + 1e-6;
+                        if (r2 < 0.12) {
+                            const fac = ((lobe * dip.gamma * fade) / (6.28318 * r2)) * (1.0 - Math.exp(-r2 / rCoreSq));
+                            u += -dy * fac;
+                            v += dx * fac;
+                        }
+                    }
+                }
+            }
+            out[0] = u; out[1] = v; out[2] = sdf;
+        }
+
+        function sampleScalarsAt(x, y) {
+            if (!flowState) return { cp: 0, mach: 0, omega: 0 };
+            const [rows, cols] = flowState.grid_shape;
+            const fx = ((x + 0.35) / 2.00) * (cols - 1);
+            const fy = ((y + 0.52) / 1.04) * (rows - 1);
+            const x0 = Math.max(0, Math.min(cols - 2, fx | 0));
+            const y0 = Math.max(0, Math.min(rows - 2, fy | 0));
+            const wx = Math.max(0, Math.min(1, fx - x0));
+            const wy = Math.max(0, Math.min(1, fy - y0));
+
+            const i00 = y0 * cols + x0;
+            const i10 = i00 + 1;
+            const i01 = i00 + cols;
+            const i11 = i01 + 1;
+            const bilerp = (arr) =>
+                (1 - wx) * (1 - wy) * arr[i00] + wx * (1 - wy) * arr[i10] +
+                (1 - wx) * wy * arr[i01] + wx * wy * arr[i11];
+
+            return { cp: bilerp(flowState.grid_cp), mach: bilerp(flowState.grid_mach), omega: bilerp(flowState.grid_vorticity) };
+        }
+
+        const _v1 = new Float32Array(3), _v2 = new Float32Array(3), _v3 = new Float32Array(3), _v4 = new Float32Array(3);
+
+        function integrateStreamlines60FPS() {
+            if (!flowState) return;
+            const dt = 0.022;
+            for (let k = 0; k < NUM_LINES; k++) {
+                let x = -0.34;
+                let y = -0.48 + (k / (NUM_LINES - 1)) * 0.96;
+                let count = 0;
+                const baseIdx = k * MAX_STEPS;
+
+                for (let step = 0; step < MAX_STEPS; step++) {
+                    evalVelocity(x, y, _v1);
+                    if (_v1[2] <= 0.002 || x > 1.66 || y < -0.53 || y > 0.53) break;
+                    linePtsX[baseIdx + count] = x;
+                    linePtsY[baseIdx + count] = y;
+                    count++;
+
+                    const k1u = _v1[0], k1v = _v1[1];
+                    evalVelocity(x + 0.5 * dt * k1u, y + 0.5 * dt * k1v, _v2);
+                    evalVelocity(x + 0.5 * dt * _v2[0], y + 0.5 * dt * _v2[1], _v3);
+                    evalVelocity(x + dt * _v3[0], y + dt * _v3[1], _v4);
+
+                    x += (dt / 6.0) * (k1u + 2 * _v2[0] + 2 * _v3[0] + _v4[0]);
+                    y += (dt / 6.0) * (k1v + 2 * _v2[1] + 2 * _v3[1] + _v4[1]);
+                }
+                lineLengths[k] = count;
+            }
+        }
+
+        function spawnUserDipole(x, y) {
+            if (x < -0.32 || x > 1.62 || Math.abs(y) > 0.50) return;
+            const sign = userDipoles.length % 2 === 0 ? 1.0 : -1.0;
+            userDipoles.push({ x, y, sep: 0.032, radius: 0.032, gamma: sign * 0.085, age: 0, maxAge: 4.2 });
+            if (userDipoles.length > 14) userDipoles.shift();
+
+            for (let p = 0; p < 16; p++) {
+                const ang = (p / 16) * Math.PI * 2;
+                const r = 0.015 + (p % 4) * 0.008;
+                wakeTracers.push({ x: x + Math.cos(ang) * r, y: y + Math.sin(ang) * r, hue: p % 2 === 0 ? 192 : 340, life: 1.0 });
+            }
+            if (wakeTracers.length > 260) wakeTracers.splice(0, wakeTracers.length - 260);
+        }
+
+        function updateVortexDynamics(dt) {
+            if (!flowState) return;
+            const alphaRad = (parseFloat(el("alpha").value) * Math.PI) / 180.0;
+            const mach = parseFloat(el("mach").value);
+
+            shedAccumulator += dt * (0.9 + mach * 1.4);
+            if (shedAccumulator >= 0.42) {
+                shedAccumulator = 0;
+                const te = flowState.coords[0];
+                const sign = shedDipoles.length % 2 === 0 ? 1.0 : -1.0;
+                const strength = 0.032 * (0.45 + Math.abs(flowState.cl) * 0.9);
+                shedDipoles.push({
+                    x: te[0] + 0.02, y: te[1], sep: 0.028, radius: 0.028,
+                    gamma: sign * strength, vy: Math.sin(alphaRad * 0.65) * 0.55,
+                });
+                if (shedDipoles.length > 6) shedDipoles.shift();
+
+                for (let p = 0; p < 10; p++) {
+                    const a = (p / 10) * Math.PI * 2;
+                    wakeTracers.push({ x: te[0] + 0.02 + Math.cos(a) * 0.022, y: te[1] + Math.sin(a) * 0.028, hue: p % 2 === 0 ? 186 : 38, life: 1.0 });
+                }
+                if (wakeTracers.length > 260) wakeTracers.splice(0, wakeTracers.length - 260);
+            }
+
+            for (let i = shedDipoles.length - 1; i >= 0; i--) {
+                const d = shedDipoles[i];
+                d.x += dt * 0.62; d.y += dt * d.vy; d.sep += dt * 0.018; d.radius += dt * 0.012;
+                if (d.x > 1.72) shedDipoles.splice(i, 1);
+            }
+            for (let i = userDipoles.length - 1; i >= 0; i--) {
+                const d = userDipoles[i];
+                d.x += dt * 0.58; d.sep += dt * 0.014; d.age += dt;
+                if (d.age >= d.maxAge || d.x > 1.72) userDipoles.splice(i, 1);
+            }
+            for (let i = wakeTracers.length - 1; i >= 0; i--) {
+                const pt = wakeTracers[i];
+                evalVelocity(pt.x, pt.y, _v1);
+                pt.x += dt * 0.65 * _v1[0]; pt.y += dt * 0.65 * _v1[1]; pt.life -= dt * 0.24;
+                if (pt.life <= 0 || pt.x > 1.68 || Math.abs(pt.y) > 0.53) wakeTracers.splice(i, 1);
+            }
+        }
+
+        function bakeScalarFieldBuffer() {
+            if (!flowState) return;
+            const [rows, cols] = flowState.grid_shape;
+            fieldBuffer.width = cols;
+            fieldBuffer.height = rows;
+            const img = fieldCtx.createImageData(cols, rows);
+            const data = img.data;
+
+            let arr, minVal, maxVal;
+            if (viewCfg.field === "mach") {
+                arr = flowState.grid_mach; minVal = 0.0; maxVal = Math.max(0.95, flowState.max_mach_local);
+            } else if (viewCfg.field === "speed") {
+                arr = flowState.grid_u.map((u, i) => Math.hypot(u, flowState.grid_v[i])); minVal = 0.0; maxVal = 1.55;
+            } else if (viewCfg.field === "vorticity") {
+                arr = flowState.grid_vorticity; minVal = -2.0; maxVal = 2.0;
+            } else {
+                arr = flowState.grid_cp; minVal = -1.6; maxVal = 1.0;
+            }
+
+            el("leg-min").textContent = minVal.toFixed(1);
+            el("leg-max").textContent = (maxVal >= 0 ? "+" : "") + maxVal.toFixed(1);
+
+            for (let r = 0; r < rows; r++) {
+                const srcRow = rows - 1 - r;
+                for (let c = 0; c < cols; c++) {
+                    const srcIdx = srcRow * cols + c;
+                    const dstIdx = (r * cols + c) * 4;
+                    if (flowState.grid_sdf[srcIdx] <= -0.004) {
+                        data[dstIdx] = 7; data[dstIdx + 1] = 9; data[dstIdx + 2] = 14; data[dstIdx + 3] = 255;
+                        continue;
+                    }
+                    const norm = (arr[srcIdx] - minVal) / (maxVal - minVal + 1e-8);
+                    const [R, G, B] = colormapRGB(norm, viewCfg.cmap);
+                    data[dstIdx] = R; data[dstIdx + 1] = G; data[dstIdx + 2] = B; data[dstIdx + 3] = 205;
+                }
+            }
+            fieldCtx.putImageData(img, 0, 0);
+        }
+
+        function drawDipoleMushroom(ctx, dip, W, H, alphaScale) {
+            const [cx, cy] = physToScreen(dip.x, dip.y, W, H);
+            const sepPx = (dip.sep / 1.04) * H * cam.zoom;
+            const radPx = (dip.radius / 2.00) * W * cam.zoom * 1.45;
+            const dir = dip.gamma >= 0 ? 1 : -1;
+
+            for (let lobe = -1; lobe <= 1; lobe += 2) {
+                const ly = cy - lobe * sepPx;
+                const isCyan = lobe * dir > 0;
+                const grad = ctx.createRadialGradient(cx, ly, 1, cx, ly, radPx);
+                if (isCyan) {
+                    grad.addColorStop(0, `rgba(56, 189, 248, ${0.48 * alphaScale})`);
+                    grad.addColorStop(0.55, `rgba(167, 139, 250, ${0.18 * alphaScale})`);
+                    grad.addColorStop(1, "rgba(56, 189, 248, 0)");
+                } else {
+                    grad.addColorStop(0, `rgba(244, 63, 94, ${0.48 * alphaScale})`);
+                    grad.addColorStop(0.55, `rgba(245, 158, 11, ${0.18 * alphaScale})`);
+                    grad.addColorStop(1, "rgba(244, 63, 94, 0)");
+                }
+                ctx.fillStyle = grad;
+                ctx.beginPath(); ctx.arc(cx, ly, radPx, 0, Math.PI * 2); ctx.fill();
+
+                ctx.strokeStyle = isCyan ? `rgba(125, 211, 252, ${0.78 * alphaScale})` : `rgba(253, 186, 116, ${0.78 * alphaScale})`;
+                ctx.lineWidth = 1.4;
+                ctx.beginPath();
+                const spin = animTime * 3.2 * (isCyan ? 1 : -1);
+                ctx.arc(cx, ly, radPx * 0.48, spin, spin + Math.PI * 1.35);
+                ctx.stroke();
+            }
+        }
+
+        function renderFlowCanvas() {
+            if (viewCfg.mode !== "2d") return;
+            const canvas = el("flowCanvas");
+            const dpr = window.devicePixelRatio || 1;
+            const W = canvas.clientWidth, H = canvas.clientHeight;
+            if (canvas.width !== Math.round(W * dpr) || canvas.height !== Math.round(H * dpr)) {
+                canvas.width = Math.round(W * dpr); canvas.height = Math.round(H * dpr);
+            }
+            const ctx = canvas.getContext("2d");
+            ctx.save();
+            ctx.scale(dpr, dpr);
+            ctx.clearRect(0, 0, W, H);
+            if (!flowState) { ctx.restore(); return; }
+
+            const [tlX, tlY] = physToScreen(-0.35, 0.52, W, H);
+            const [brX, brY] = physToScreen(1.65, -0.52, W, H);
+            ctx.imageSmoothingEnabled = true;
+            ctx.imageSmoothingQuality = "high";
+            ctx.drawImage(fieldBuffer, tlX, tlY, brX - tlX, brY - tlY);
+
+            if (viewCfg.mushrooms) {
+                for (let i = 0; i < shedDipoles.length; i++) drawDipoleMushroom(ctx, shedDipoles[i], W, H, 1.0);
+                for (let i = 0; i < userDipoles.length; i++) {
+                    drawDipoleMushroom(ctx, userDipoles[i], W, H, Math.max(0, 1.0 - userDipoles[i].age / userDipoles[i].maxAge));
+                }
+                for (let i = 0; i < wakeTracers.length; i++) {
+                    const pt = wakeTracers[i];
+                    const [px, py] = physToScreen(pt.x, pt.y, W, H);
+                    ctx.fillStyle = `hsla(${pt.hue}, 92%, 68%, ${0.85 * pt.life})`;
+                    ctx.beginPath(); ctx.arc(px, py, 2.0, 0, Math.PI * 2); ctx.fill();
+                }
+            }
+
+            if (viewCfg.vines) {
+                for (let k = 0; k < NUM_LINES; k++) {
+                    const len = lineLengths[k];
+                    if (len < 4) continue;
+                    const baseIdx = k * MAX_STEPS;
+                    const hue = (k * 13 + animTime * 28) % 360;
+
+                    ctx.beginPath();
+                    for (let i = 0; i < len; i++) {
+                        const [sx, sy] = physToScreen(linePtsX[baseIdx + i], linePtsY[baseIdx + i], W, H);
+                        if (i === 0) ctx.moveTo(sx, sy); else ctx.lineTo(sx, sy);
+                    }
+                    ctx.strokeStyle = `hsla(${hue}, 88%, 62%, 0.36)`;
+                    ctx.lineWidth = 1.45;
+                    ctx.stroke();
+
+                    for (let packet = 0; packet < 2; packet++) {
+                        const phase = (animTime * 0.48 + k * 0.19 + packet * 0.5) % 1.0;
+                        const headIdx = Math.floor(phase * (len - 1));
+                        const tailStart = Math.max(0, headIdx - 14);
+                        if (headIdx <= tailStart) continue;
+
+                        ctx.beginPath();
+                        for (let i = tailStart; i <= headIdx; i++) {
+                            const [sx, sy] = physToScreen(linePtsX[baseIdx + i], linePtsY[baseIdx + i], W, H);
+                            if (i === tailStart) ctx.moveTo(sx, sy); else ctx.lineTo(sx, sy);
+                        }
+                        ctx.strokeStyle = `hsla(${(hue + 40) % 360}, 96%, 72%, 0.92)`;
+                        ctx.lineWidth = 2.3;
+                        ctx.stroke();
+
+                        const [hx, hy] = physToScreen(linePtsX[baseIdx + headIdx], linePtsY[baseIdx + headIdx], W, H);
+                        ctx.fillStyle = "#ffffff";
+                        ctx.beginPath(); ctx.arc(hx, hy, 2.0, 0, Math.PI * 2); ctx.fill();
+                    }
+                }
+            }
+
+            if (viewCfg.bl && flowState.bl_envelope) {
+                ctx.beginPath();
+                flowState.bl_envelope.forEach(([x, y], i) => {
+                    const [sx, sy] = physToScreen(x, y, W, H);
+                    if (i === 0) ctx.moveTo(sx, sy); else ctx.lineTo(sx, sy);
+                });
+                ctx.closePath();
+                ctx.strokeStyle = "rgba(16, 185, 129, 0.88)";
+                ctx.lineWidth = 1.4;
+                ctx.setLineDash([5, 3]);
+                ctx.stroke();
+                ctx.setLineDash([]);
+            }
+
+            if (hoverChordX !== null && hoverChordX >= 0.0 && hoverChordX <= 1.0) {
+                const [cx] = physToScreen(hoverChordX, 0, W, H);
+                ctx.strokeStyle = "rgba(248, 250, 252, 0.35)";
+                ctx.lineWidth = 1;
+                ctx.setLineDash([4, 4]);
+                ctx.beginPath(); ctx.moveTo(cx, 0); ctx.lineTo(cx, H); ctx.stroke();
+                ctx.setLineDash([]);
+            }
+
+            // Airfoil Body
+            ctx.save();
+            ctx.beginPath();
+            flowState.coords.forEach(([x, y], idx) => {
+                const [sx, sy] = physToScreen(x, y, W, H);
+                if (idx === 0) ctx.moveTo(sx, sy); else ctx.lineTo(sx, sy);
+            });
+            ctx.closePath();
+            const bodyGrad = ctx.createLinearGradient(0, tlY, 0, brY);
+            bodyGrad.addColorStop(0, "#1e293b"); bodyGrad.addColorStop(0.5, "#07090e"); bodyGrad.addColorStop(1, "#0f172a");
+            ctx.fillStyle = bodyGrad;
+            ctx.shadowColor = "rgba(0, 0, 0, 0.85)"; ctx.shadowBlur = 18;
+            ctx.fill();
+            ctx.shadowBlur = 0;
+
+            const [leX] = physToScreen(0, 0, W, H);
+            const [teX] = physToScreen(1, 0, W, H);
+            const rimGrad = ctx.createLinearGradient(leX, 0, teX, 0);
+            rimGrad.addColorStop(0, "#38bdf8"); rimGrad.addColorStop(0.4, "#fde68a"); rimGrad.addColorStop(1, "#f59e0b");
+            ctx.strokeStyle = rimGrad; ctx.lineWidth = 2.4; ctx.stroke();
+            ctx.restore();
+
+            // Interactive Draggable CST Bernstein Control Handles
+            if (viewCfg.nodes) {
+                const handles = getCSTHandles();
+                handles.forEach((h) => {
+                    const [hx, hy] = physToScreen(h.x, h.y, W, H);
+                    const isActive = cam.dragHandleIdx === h.idx;
+                    ctx.fillStyle = isActive ? "#ffffff" : (h.isUpper ? "#38bdf8" : "#f59e0b");
+                    ctx.strokeStyle = "#07090e";
+                    ctx.lineWidth = 1.8;
+                    ctx.beginPath();
+                    ctx.arc(hx, hy, isActive ? 6.5 : 4.8, 0, Math.PI * 2);
+                    ctx.fill();
+                    ctx.stroke();
+                });
+            }
+
+            ctx.restore();
+        }
+
+        // ==================== 3D WEBGL SWEPT WING ENGINE (THREE.JS) ====================
+        let threeCtx = null;
+
+        function initThreeEngine() {
+            if (threeCtx || typeof THREE === "undefined") return;
+            const container = el("threeContainer");
+            const scene = new THREE.Scene();
+            scene.background = new THREE.Color(0x07090e);
+            scene.fog = new THREE.FogExp2(0x07090e, 0.14);
+
+            const camera = new THREE.PerspectiveCamera(42, container.clientWidth / Math.max(1, container.clientHeight), 0.05, 50);
+            camera.position.set(1.55, 1.05, 2.35);
+            camera.lookAt(0.45, 0.0, 0.9);
+
+            const renderer = new THREE.WebGLRenderer({ antialias: true });
+            renderer.setPixelRatio(window.devicePixelRatio || 1);
+            renderer.setSize(container.clientWidth, container.clientHeight);
+            container.appendChild(renderer.domElement);
+
+            scene.add(new THREE.AmbientLight(0xffffff, 0.65));
+            const dirLight = new THREE.DirectionalLight(0xffffff, 0.85);
+            dirLight.position.set(2, 4, 3);
+            scene.add(dirLight);
+
+            const gridHelper = new THREE.GridHelper(6, 24, 0x1f2839, 0x131926);
+            gridHelper.position.y = -0.55;
+            scene.add(gridHelper);
+
+            const wingGroup = new THREE.Group();
+            scene.add(wingGroup);
+
+            // Orbit / Zoom controls for 3D Swept Wing
+            let isDrag = false, prevX = 0, prevY = 0, theta = 0.62, phi = 1.12, radius = 2.75;
+            function updateCamPos() {
+                camera.position.x = 0.55 + radius * Math.sin(phi) * Math.sin(theta);
+                camera.position.y = radius * Math.cos(phi);
+                camera.position.z = 0.85 + radius * Math.sin(phi) * Math.cos(theta);
+                camera.lookAt(0.55, 0.0, 0.85);
+            }
+            updateCamPos();
+
+            container.addEventListener("mousedown", (e) => { isDrag = true; prevX = e.clientX; prevY = e.clientY; });
+            window.addEventListener("mouseup", () => { isDrag = false; });
+            container.addEventListener("mousemove", (e) => {
+                if (!isDrag) return;
+                theta -= (e.clientX - prevX) * 0.008;
+                phi = Math.max(0.2, Math.min(2.8, phi - (e.clientY - prevY) * 0.008));
+                prevX = e.clientX; prevY = e.clientY;
+                updateCamPos();
+            });
+            container.addEventListener("wheel", (e) => {
+                e.preventDefault();
+                radius = Math.max(1.1, Math.min(6.0, radius * (e.deltaY < 0 ? 0.92 : 1.08)));
+                updateCamPos();
+            }, { passive: false });
+
+            threeCtx = { container, scene, camera, renderer, wingGroup, updateCamPos };
+        }
+
+        function rebuild3DSweptWing() {
+            if (!flowState) return;
+            initThreeEngine();
+            if (!threeCtx) return;
+
+            const { wingGroup } = threeCtx;
+            while (wingGroup.children.length > 0) {
+                const obj = wingGroup.children[0];
+                if (obj.geometry) obj.geometry.dispose();
+                if (obj.material) obj.material.dispose();
+                wingGroup.remove(obj);
+            }
+
+            const coords = flowState.coords;
+            const surfCp = flowState.surf_cp;
+            const nProf = coords.length;
+            const spanSteps = 28;
+            const spanLen = 1.95;
+            const sweepOffset = 0.42;
+            const taperEnd = 0.58;
+
+            const positions = [];
+            const colors = [];
+            const indices = [];
+
+            for (let s = 0; s <= spanSteps; s++) {
+                const eta = s / spanSteps; // 0 (root) -> 1 (tip)
+                const chordScale = 1.0 - (1.0 - taperEnd) * eta;
+                const xShift = sweepOffset * eta;
+                const zPos = eta * spanLen;
+                // Elliptic spanwise loading dropoff near wingtip
+                const spanLoad = Math.sqrt(Math.max(0.05, 1.0 - 0.85 * eta * eta));
+
+                for (let i = 0; i < nProf; i++) {
+                    const x = xShift + coords[i][0] * chordScale;
+                    const y = coords[i][1] * chordScale;
+                    positions.push(x, y, zPos);
+
+                    const cpLocal = surfCp[i] * spanLoad;
+                    const norm = (cpLocal - (-1.6)) / (1.0 - (-1.6));
+                    const [R, G, B] = colormapRGB(norm, viewCfg.cmap);
+                    colors.push(R / 255, G / 255, B / 255);
+                }
+            }
+
+            for (let s = 0; s < spanSteps; s++) {
+                for (let i = 0; i < nProf - 1; i++) {
+                    const a = s * nProf + i;
+                    const b = (s + 1) * nProf + i;
+                    const c = (s + 1) * nProf + (i + 1);
+                    const d = s * nProf + (i + 1);
+                    indices.push(a, b, d, b, c, d);
+                }
+            }
+
+            const geom = new THREE.BufferGeometry();
+            geom.setAttribute("position", new THREE.Float32BufferAttribute(positions, 3));
+            geom.setAttribute("color", new THREE.Float32BufferAttribute(colors, 3));
+            geom.setIndex(indices);
+            geom.computeVertexNormals();
+
+            const mat = new THREE.MeshStandardMaterial({
+                vertexColors: true, roughness: 0.35, metalness: 0.25, side: THREE.DoubleSide,
+            });
+            wingGroup.add(new THREE.Mesh(geom, mat));
+
+            // Spanwise structural rib wireframes
+            for (let s = 0; s <= spanSteps; s += 4) {
+                const eta = s / spanSteps;
+                const chordScale = 1.0 - (1.0 - taperEnd) * eta;
+                const xShift = sweepOffset * eta;
+                const zPos = eta * spanLen;
+                const ribPts = coords.map(([x, y]) => new THREE.Vector3(xShift + x * chordScale, y * chordScale, zPos));
+                const ribGeom = new THREE.BufferGeometry().setFromPoints(ribPts);
+                wingGroup.add(new THREE.Line(ribGeom, new THREE.LineBasicMaterial({ color: 0x0f172a, transparent: true, opacity: 0.55 })));
+            }
+
+            // 3D Chromatic Ribbon Streamlines over the Swept Wing
+            if (viewCfg.vines) {
+                const alphaRad = (parseFloat(el("alpha").value) * Math.PI) / 180.0;
+                for (let r = 0; r < 14; r++) {
+                    const eta = 0.06 + (r / 13) * 0.88;
+                    const chordScale = 1.0 - (1.0 - taperEnd) * eta;
+                    const xShift = sweepOffset * eta;
+                    const zPos = eta * spanLen;
+                    const yOff = (r % 2 === 0 ? 1 : -1) * 0.055;
+
+                    const curvePts = [];
+                    for (let step = 0; step <= 24; step++) {
+                        const t = step / 24;
+                        const x = -0.25 + t * 1.95;
+                        const localX = (x - xShift) / chordScale;
+                        const bump = (localX > 0 && localX < 1) ? Math.sin(localX * Math.PI) * 0.075 * Math.sign(yOff) : 0;
+                        const downwash = localX > 1 ? -(localX - 1) * Math.sin(alphaRad) * 0.35 : 0;
+                        curvePts.push(new THREE.Vector3(x, yOff + bump + downwash + Math.sin(alphaRad) * (x - 0.5) * 0.4, zPos));
+                    }
+                    const sGeom = new THREE.BufferGeometry().setFromPoints(curvePts);
+                    const color = new THREE.Color().setHSL((r * 24) / 360, 0.9, 0.62);
+                    wingGroup.add(new THREE.Line(sGeom, new THREE.LineBasicMaterial({ color, transparent: true, opacity: 0.8 })));
+                }
+            }
+
+            // 3D Helical Wingtip Vortex Core ("Mushroom" Roll-Up)
+            if (viewCfg.mushrooms) {
+                const tipX = sweepOffset + taperEnd;
+                const tipZ = spanLen;
+                const helixPts = [];
+                for (let i = 0; i <= 90; i++) {
+                    const t = i / 90;
+                    const angle = t * Math.PI * 10;
+                    const rad = 0.018 + t * 0.045;
+                    helixPts.push(new THREE.Vector3(tipX + t * 0.95, Math.sin(angle) * rad, tipZ + Math.cos(angle) * rad));
+                }
+                const hGeom = new THREE.BufferGeometry().setFromPoints(helixPts);
+                wingGroup.add(new THREE.Line(hGeom, new THREE.LineBasicMaterial({ color: 0x38bdf8 })));
+            }
+        }
+
+        function render3DFrame() {
+            if (viewCfg.mode !== "3d" || !threeCtx) return;
+            const { container, renderer, scene, camera } = threeCtx;
+            const W = container.clientWidth, H = container.clientHeight;
+            if (renderer.domElement.width !== Math.round(W * (window.devicePixelRatio || 1))) {
+                camera.aspect = W / Math.max(1, H);
+                camera.updateProjectionMatrix();
+                renderer.setSize(W, H);
+            }
+            renderer.render(scene, camera);
+        }
+
+        // ==================== MULTI-TAB ENGINEERING GRAPHWORK ====================
+        function renderGraphCanvas() {
+            const canvas = el("graphCanvas");
+            const dpr = window.devicePixelRatio || 1;
+            const W = canvas.clientWidth, H = canvas.clientHeight;
+            if (canvas.width !== Math.round(W * dpr) || canvas.height !== Math.round(H * dpr)) {
+                canvas.width = Math.round(W * dpr); canvas.height = Math.round(H * dpr);
+            }
+            const ctx = canvas.getContext("2d");
+            ctx.save();
+            ctx.scale(dpr, dpr);
+            ctx.clearRect(0, 0, W, H);
+            if (!flowState) { ctx.restore(); return; }
+
+            const pad = { l: 60, r: 28, t: 18, b: 32 };
+            const plotW = W - pad.l - pad.r;
+            const plotH = H - pad.t - pad.b;
+            ctx.font = "12px 'JetBrains Mono', monospace";
+
+            if (viewCfg.graphTab === "cp") {
+                const minCp = Math.min(-1.8, Math.min(...flowState.surf_cp) - 0.25);
+                const maxCp = 1.15;
+                const mapX = (x) => pad.l + x * plotW;
+                const mapY = (cp) => pad.t + ((cp - minCp) / (maxCp - minCp)) * plotH;
+
+                ctx.strokeStyle = "rgba(148, 163, 184, 0.14)";
+                ctx.fillStyle = "#94a3b8";
+                for (let xt = 0; xt <= 1.001; xt += 0.1) {
+                    const px = mapX(xt);
+                    ctx.beginPath(); ctx.moveTo(px, pad.t); ctx.lineTo(px, H - pad.b); ctx.stroke();
+                    ctx.fillText(xt.toFixed(1), px - 10, H - 10);
+                }
+                const startTick = Math.ceil(minCp / 0.5) * 0.5;
+                for (let ct = startTick; ct <= maxCp; ct += 0.5) {
+                    const py = mapY(ct);
+                    ctx.beginPath(); ctx.moveTo(pad.l, py); ctx.lineTo(W - pad.r, py); ctx.stroke();
+                    ctx.fillText((-ct).toFixed(1), 12, py + 4);
+                }
+
+                if (flowState.cp_crit > minCp && flowState.cp_crit < maxCp) {
+                    const pyC = mapY(flowState.cp_crit);
+                    ctx.save(); ctx.strokeStyle = "rgba(244, 63, 94, 0.8)"; ctx.setLineDash([6, 4]);
+                    ctx.beginPath(); ctx.moveTo(pad.l, pyC); ctx.lineTo(W - pad.r, pyC); ctx.stroke();
+                    ctx.fillStyle = "#fda4af"; ctx.fillText(`Cp* Sonic (${(-flowState.cp_crit).toFixed(2)})`, W - pad.r - 145, pyC - 6);
+                    ctx.restore();
+                }
+
+                const mid = Math.floor(flowState.coords.length / 2);
+                if (baselineCp && baselineCp.length === flowState.coords.length) {
+                    ctx.save(); ctx.strokeStyle = "rgba(148, 163, 184, 0.5)"; ctx.setLineDash([4, 4]); ctx.lineWidth = 1.6;
+                    ctx.beginPath();
+                    flowState.coords.forEach(([x], i) => {
+                        const px = mapX(x), py = mapY(baselineCp[i]);
+                        if (i === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
+                    });
+                    ctx.stroke(); ctx.restore();
+                }
+
+                ctx.strokeStyle = "#38bdf8"; ctx.lineWidth = 2.6;
+                ctx.beginPath();
+                for (let i = 0; i <= mid; i++) {
+                    const px = mapX(flowState.coords[i][0]), py = mapY(flowState.surf_cp[i]);
+                    if (i === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
+                }
+                ctx.stroke();
+
+                ctx.strokeStyle = "#f59e0b"; ctx.lineWidth = 2.4;
+                ctx.beginPath();
+                for (let i = mid; i < flowState.coords.length; i++) {
+                    const px = mapX(flowState.coords[i][0]), py = mapY(flowState.surf_cp[i]);
+                    if (i === mid) ctx.moveTo(px, py); else ctx.lineTo(px, py);
+                }
+                ctx.stroke();
+
+                if (hoverChordX !== null && hoverChordX >= 0 && hoverChordX <= 1) {
+                    const px = mapX(hoverChordX);
+                    ctx.strokeStyle = "rgba(248, 250, 252, 0.45)";
+                    ctx.beginPath(); ctx.moveTo(px, pad.t); ctx.lineTo(px, H - pad.b); ctx.stroke();
+
+                    let bUp = 0, bLo = mid;
+                    for (let i = 0; i <= mid; i++) if (Math.abs(flowState.coords[i][0] - hoverChordX) < Math.abs(flowState.coords[bUp][0] - hoverChordX)) bUp = i;
+                    for (let i = mid; i < flowState.coords.length; i++) if (Math.abs(flowState.coords[i][0] - hoverChordX) < Math.abs(flowState.coords[bLo][0] - hoverChordX)) bLo = i;
+
+                    ctx.fillStyle = "#38bdf8"; ctx.beginPath(); ctx.arc(px, mapY(flowState.surf_cp[bUp]), 4.5, 0, Math.PI * 2); ctx.fill();
+                    ctx.fillStyle = "#f59e0b"; ctx.beginPath(); ctx.arc(px, mapY(flowState.surf_cp[bLo]), 4.5, 0, Math.PI * 2); ctx.fill();
+                    el("graphHud").textContent = `x/c: ${hoverChordX.toFixed(3)} · Cp_upper: ${flowState.surf_cp[bUp].toFixed(3)} · Cp_lower: ${flowState.surf_cp[bLo].toFixed(3)}`;
+                }
+            } else if (viewCfg.graphTab === "polar" && flowState.polar) {
+                // Side-by-side Cl vs Alpha (left) and Drag Polar Cl vs Cd (right)
+                const halfW = (plotW - 56) / 2;
+                const p = flowState.polar;
+                const minCl = Math.min(-0.5, ...p.cl) - 0.1;
+                const maxCl = Math.max(1.5, ...p.cl) + 0.1;
+
+                // Left Subplot: Cl vs Alpha [-4, 12]
+                const mapAlpha = (a) => pad.l + ((a - (-4)) / 16) * halfW;
+                const mapCl = (cl) => H - pad.b - ((cl - minCl) / (maxCl - minCl)) * plotH;
+
+                ctx.strokeStyle = "rgba(148, 163, 184, 0.14)";
+                ctx.fillStyle = "#94a3b8";
+                for (let a = -4; a <= 12; a += 2) {
+                    const px = mapAlpha(a);
+                    ctx.beginPath(); ctx.moveTo(px, pad.t); ctx.lineTo(px, H - pad.b); ctx.stroke();
+                    ctx.fillText(`${a}°`, px - 10, H - 10);
+                }
+                for (let clT = -0.4; clT <= 1.6; clT += 0.4) {
+                    const py = mapCl(clT);
+                    ctx.beginPath(); ctx.moveTo(pad.l, py); ctx.lineTo(pad.l + halfW, py); ctx.stroke();
+                    ctx.fillText(clT.toFixed(1), 14, py + 4);
+                }
+
+                ctx.strokeStyle = "#38bdf8"; ctx.lineWidth = 2.6;
+                ctx.beginPath();
+                p.alpha.forEach((a, i) => {
+                    const px = mapAlpha(a), py = mapCl(p.cl[i]);
+                    if (i === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
+                });
+                ctx.stroke();
+
+                // Active operating point marker on Cl-alpha
+                const curAlpha = parseFloat(el("alpha").value);
+                ctx.fillStyle = "#f59e0b";
+                ctx.beginPath(); ctx.arc(mapAlpha(curAlpha), mapCl(flowState.cl), 5.5, 0, Math.PI * 2); ctx.fill();
+
+                // Right Subplot: Drag Polar (Cl vs Cd)
+                const rLeft = pad.l + halfW + 56;
+                const maxCd = Math.max(0.03, ...p.cd) * 1.1;
+                const mapCd = (cd) => rLeft + (cd / maxCd) * halfW;
+
+                ctx.strokeStyle = "rgba(148, 163, 184, 0.14)";
+                ctx.fillStyle = "#94a3b8";
+                for (let i = 0; i <= 4; i++) {
+                    const cdT = (i / 4) * maxCd;
+                    const px = mapCd(cdT);
+                    ctx.beginPath(); ctx.moveTo(px, pad.t); ctx.lineTo(px, H - pad.b); ctx.stroke();
+                    ctx.fillText(cdT.toFixed(3), px - 16, H - 10);
+                }
+                for (let clT = -0.4; clT <= 1.6; clT += 0.4) {
+                    const py = mapCl(clT);
+                    ctx.beginPath(); ctx.moveTo(rLeft, py); ctx.lineTo(rLeft + halfW, py); ctx.stroke();
+                }
+
+                ctx.strokeStyle = "#10b981"; ctx.lineWidth = 2.6;
+                ctx.beginPath();
+                p.cd.forEach((cd, i) => {
+                    const px = mapCd(cd), py = mapCl(p.cl[i]);
+                    if (i === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
+                });
+                ctx.stroke();
+
+                ctx.fillStyle = "#f59e0b";
+                ctx.beginPath(); ctx.arc(mapCd(flowState.cd), mapCl(flowState.cl), 5.5, 0, Math.PI * 2); ctx.fill();
+
+                const maxLdIdx = p.l_over_d.indexOf(Math.max(...p.l_over_d));
+                el("graphHud").textContent = `Peak Polar Efficiency: L/D = ${p.l_over_d[maxLdIdx]} at α = ${p.alpha[maxLdIdx]}°`;
+            } else if (viewCfg.graphTab === "bl") {
+                // Boundary Layer Skin Friction Cf (Cyan) & Displacement Thickness delta* (Emerald)
+                const mid = Math.floor(flowState.coords.length / 2);
+                const mapX = (x) => pad.l + x * plotW;
+                const maxCf = Math.max(0.012, ...flowState.surf_cf.slice(0, mid + 1)) * 1.1;
+                const maxDs = Math.max(0.015, ...flowState.surf_delta_star.slice(0, mid + 1)) * 1.1;
+
+                ctx.strokeStyle = "rgba(148, 163, 184, 0.14)";
+                ctx.fillStyle = "#94a3b8";
+                for (let xt = 0; xt <= 1.001; xt += 0.1) {
+                    const px = mapX(xt);
+                    ctx.beginPath(); ctx.moveTo(px, pad.t); ctx.lineTo(px, H - pad.b); ctx.stroke();
+                    ctx.fillText(xt.toFixed(1), px - 10, H - 10);
+                }
+
+                // Skin friction Cf curve
+                ctx.strokeStyle = "#38bdf8"; ctx.lineWidth = 2.5;
+                ctx.beginPath();
+                for (let i = 0; i <= mid; i++) {
+                    const px = mapX(flowState.coords[i][0]);
+                    const py = H - pad.b - (flowState.surf_cf[i] / maxCf) * plotH;
+                    if (i === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
+                }
+                ctx.stroke();
+
+                // Displacement thickness delta* curve
+                ctx.strokeStyle = "#10b981"; ctx.lineWidth = 2.5;
+                ctx.beginPath();
+                for (let i = 0; i <= mid; i++) {
+                    const px = mapX(flowState.coords[i][0]);
+                    const py = H - pad.b - (flowState.surf_delta_star[i] / maxDs) * plotH;
+                    if (i === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
+                }
+                ctx.stroke();
+
+                el("graphHud").textContent = "Upper Surface Skin Friction Cf (Cyan) & Displacement Thickness δ* (Emerald)";
+            }
+
+            ctx.restore();
+        }
+
+        async function fetchPrediction(useCustomWeights = false) {
+            syncLabels();
+            if (!useCustomWeights) currentWeights = weightsFromSliders();
+
+            const t0 = performance.now();
+            const resp = await fetch("/api/predict", {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({
+                    weights: currentWeights,
+                    mach: parseFloat(el("mach").value),
+                    alpha_deg: parseFloat(el("alpha").value),
+                    reynolds: parseFloat(el("re").value) * 1e6,
+                    vortex_phase: animTime * 0.5,
+                }),
+            });
+            flowState = await resp.json();
+            const dt = (performance.now() - t0).toFixed(1);
+
+            el("k-cl").textContent = flowState.cl.toFixed(3);
+            el("k-cd").textContent = flowState.cd.toFixed(4);
+            el("k-cd-sub").textContent = `${(flowState.cd * 1e4).toFixed(1)} drag counts`;
+            el("k-ld").textContent = flowState.l_over_d.toFixed(1);
+            el("k-mmax").textContent = flowState.max_mach_local.toFixed(2);
+            el("k-cpcrit").textContent = `Cp* = ${flowState.cp_crit.toFixed(2)}`;
+            el("k-tc").textContent = (flowState.max_thickness * 100).toFixed(1) + "%";
+            el("k-ms").textContent = dt + " ms";
+
+            if (flowState.geofno) el("k-cl-sub").textContent = `Geo-FNO: ${flowState.geofno.cl.toFixed(3)}`;
+            el("status").textContent = `Solved in ${dt} ms · Drag CST nodes or click tunnel to spawn vortices`;
+
+            bakeScalarFieldBuffer();
+            if (viewCfg.mode === "3d") rebuild3DSweptWing();
+            renderGraphCanvas();
+        }
+
+        function schedulePrediction(useCustom = false) {
+            syncLabels();
+            clearTimeout(fetchTimer);
+            fetchTimer = setTimeout(() => {
+                baselineCp = null;
+                fetchPrediction(useCustom);
+            }, 20);
+        }
+
+        // ==================== INTERACTIVE HANDLERS ====================
+        const flowCanvas = el("flowCanvas");
+        flowCanvas.addEventListener("contextmenu", (e) => e.preventDefault());
+
+        flowCanvas.addEventListener("mousedown", (e) => {
+            if (!flowState || viewCfg.mode !== "2d") return;
+            const rect = flowCanvas.getBoundingClientRect();
+            const sx = e.clientX - rect.left, sy = e.clientY - rect.top;
+            cam.lastX = sx; cam.lastY = sy;
+
+            // Check if clicking a CST geometry control handle first
+            if (viewCfg.nodes && e.button === 0 && !e.shiftKey) {
+                const handles = getCSTHandles();
+                for (const h of handles) {
+                    const [hx, hy] = physToScreen(h.x, h.y, rect.width, rect.height);
+                    if (Math.hypot(sx - hx, sy - hy) <= 11) {
+                        cam.dragHandleIdx = h.idx;
+                        return;
+                    }
+                }
+            }
+
+            if (e.button === 2 || e.button === 1 || e.shiftKey) {
+                cam.isPanning = true;
+            } else if (e.button === 0) {
+                cam.isInjecting = true;
+                const [px, py] = screenToPhys(sx, sy, rect.width, rect.height);
+                spawnUserDipole(px, py);
+                cam.lastInjectTime = performance.now();
+            }
+        });
+
+        window.addEventListener("mouseup", () => {
+            cam.isPanning = false;
+            cam.isInjecting = false;
+            cam.dragHandleIdx = -1;
+        });
+
+        flowCanvas.addEventListener("mousemove", (e) => {
+            if (!flowState || viewCfg.mode !== "2d") return;
+            const rect = flowCanvas.getBoundingClientRect();
+            const sx = e.clientX - rect.left, sy = e.clientY - rect.top;
+
+            if (cam.dragHandleIdx >= 0) {
+                const [, py] = screenToPhys(sx, sy, rect.width, rect.height);
+                const k = cam.dragHandleIdx % 6;
+                const isUpper = cam.dragHandleIdx < 6;
+                const c = HANDLE_CLASS[k];
+                const rawW = isUpper ? (py - 0.018) / (c * 1.35) : (-py - 0.018) / (c * 1.35);
+                currentWeights[cam.dragHandleIdx] = Math.max(0.02, Math.min(0.42, rawW));
+                schedulePrediction(true);
+                return;
+            }
+
+            if (cam.isPanning) {
+                cam.panX += sx - cam.lastX; cam.panY += sy - cam.lastY;
+                cam.lastX = sx; cam.lastY = sy;
+                return;
+            }
+
+            const [px, py] = screenToPhys(sx, sy, rect.width, rect.height);
+            if (cam.isInjecting && performance.now() - cam.lastInjectTime > 85) {
+                spawnUserDipole(px, py);
+                cam.lastInjectTime = performance.now();
+            }
+
+            hoverChordX = px >= 0.0 && px <= 1.0 ? px : null;
+            const sc = sampleScalarsAt(px, py);
+            el("probeHud").textContent =
+                `x/c: ${px.toFixed(2)} · y/c: ${py.toFixed(2)} · Cp: ${sc.cp.toFixed(3)} · M: ${sc.mach.toFixed(2)} · ωz: ${sc.omega.toFixed(2)}`;
+            renderGraphCanvas();
+        });
+
+        flowCanvas.addEventListener("mouseleave", () => { hoverChordX = null; renderGraphCanvas(); });
+        flowCanvas.addEventListener("wheel", (e) => {
+            e.preventDefault();
+            cam.zoom = Math.max(0.75, Math.min(3.5, cam.zoom * (e.deltaY < 0 ? 1.12 : 0.89)));
+        }, { passive: false });
+
+        const graphCanvas = el("graphCanvas");
+        graphCanvas.addEventListener("mousemove", (e) => {
+            if (viewCfg.graphTab === "polar") return;
+            const rect = graphCanvas.getBoundingClientRect();
+            const padL = 60, padR = 28;
+            const xc = (e.clientX - rect.left - padL) / (rect.width - padL - padR);
+            hoverChordX = xc >= 0.0 && xc <= 1.0 ? xc : null;
+            renderGraphCanvas();
+        });
+        graphCanvas.addEventListener("mouseleave", () => { hoverChordX = null; renderGraphCanvas(); });
+
+        // 2D / 3D Viewport Switch
+        document.querySelectorAll("#viewModeSwitch .seg-btn").forEach((btn) => {
+            btn.addEventListener("click", () => {
+                document.querySelectorAll("#viewModeSwitch .seg-btn").forEach((b) => b.classList.remove("active"));
+                btn.classList.add("active");
+                viewCfg.mode = btn.dataset.mode;
+                if (viewCfg.mode === "3d") {
+                    el("flowCanvas").style.display = "none";
+                    el("threeContainer").style.display = "block";
+                    el("probeHud").style.display = "none";
+                    el("viewportHint").textContent = "Drag to orbit 3D swept wing · Scroll to zoom · Live Cp surface & tip vortex";
+                    rebuild3DSweptWing();
+                } else {
+                    el("threeContainer").style.display = "none";
+                    el("flowCanvas").style.display = "block";
+                    el("probeHud").style.display = "block";
+                    el("viewportHint").textContent = "Drag CST nodes to sculpt airfoil · Click tunnel to inject vortex dipoles · Scroll to zoom";
+                }
+            });
+        });
+
+        // Graphwork Tabs
+        document.querySelectorAll("#graphTabSwitch .seg-btn").forEach((btn) => {
+            btn.addEventListener("click", () => {
+                document.querySelectorAll("#graphTabSwitch .seg-btn").forEach((b) => b.classList.remove("active"));
+                btn.classList.add("active");
+                viewCfg.graphTab = btn.dataset.tab;
+                renderGraphCanvas();
+            });
+        });
+
+        el("presetSelect").addEventListener("change", (e) => {
+            basePresetWeights = [...PRESETS[e.target.value]];
+            el("camber").value = "0.000";
+            el("thick").value = "1.00";
+            baselineCp = null;
+            fetchPrediction(false);
+        });
+
+        el("fieldSelect").addEventListener("change", (e) => { viewCfg.field = e.target.value; bakeScalarFieldBuffer(); });
+        el("cmapSelect").addEventListener("change", (e) => {
+            viewCfg.cmap = e.target.value; updateLegendGradient(); bakeScalarFieldBuffer();
+            if (viewCfg.mode === "3d") rebuild3DSweptWing();
+        });
+
+        [
+            ["tog-vines", "vines"],
+            ["tog-mushrooms", "mushrooms"],
+            ["tog-nodes", "nodes"],
+            ["tog-bl", "bl"],
+        ].forEach(([id, key]) => {
+            el(id).addEventListener("click", () => {
+                viewCfg[key] = !viewCfg[key];
+                el(id).classList.toggle("active", viewCfg[key]);
+                if (viewCfg.mode === "3d") rebuild3DSweptWing();
+            });
+        });
+
+        ["mach", "alpha", "re", "camber", "thick"].forEach((id) => {
+            el(id).addEventListener("input", () => schedulePrediction(false));
+        });
+
+        el("btn-clear-vortices").addEventListener("click", () => { userDipoles = []; wakeTracers = []; });
+        el("btn-reset-cam").addEventListener("click", () => {
+            cam.zoom = 1.0; cam.panX = 0.0; cam.panY = 0.0;
+            if (threeCtx) threeCtx.updateCamPos();
+        });
+
+        el("btn-opt").addEventListener("click", async () => {
+            el("status").textContent = "Running differentiable CST L/D optimization...";
+            if (flowState) baselineCp = [...flowState.surf_cp];
+            const resp = await fetch("/api/optimize", {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({
+                    weights: currentWeights,
+                    mach: parseFloat(el("mach").value),
+                    alpha_deg: parseFloat(el("alpha").value),
+                    reynolds: parseFloat(el("re").value) * 1e6,
+                    steps: 60,
+                    min_thickness: parseFloat(el("mintc").value),
+                }),
+            });
+            const res = await resp.json();
+            currentWeights = res.optimized_weights;
+            flowState = res.flow;
+
+            el("k-cl").textContent = flowState.cl.toFixed(3);
+            el("k-cd").textContent = flowState.cd.toFixed(4);
+            el("k-cd-sub").textContent = `${(flowState.cd * 1e4).toFixed(1)} drag counts`;
+            el("k-ld").textContent = flowState.l_over_d.toFixed(1);
+            el("k-tc").textContent = (flowState.max_thickness * 100).toFixed(1) + "%";
+            el("status").textContent = `Optimized L/D: ${res.initial_l_over_d.toFixed(1)} → ${res.optimized_l_over_d.toFixed(1)}`;
+
+            bakeScalarFieldBuffer();
+            if (viewCfg.mode === "3d") rebuild3DSweptWing();
+            renderGraphCanvas();
+        });
+
+        el("btn-reset").addEventListener("click", () => {
+            el("camber").value = "0.000";
+            el("thick").value = "1.00";
+            baselineCp = null;
+            fetchPrediction(false);
+        });
+
+        el("btn-dat").addEventListener("click", () => {
+            if (!flowState) return;
+            const blob = new Blob([flowState.selig_dat], { type: "text/plain" });
+            const a = document.createElement("a");
+            a.href = URL.createObjectURL(blob);
+            a.download = "corvus_optimized_airfoil.dat";
+            a.click();
+        });
+
+        let lastFrame = performance.now();
+        function tick(now) {
+            const dt = Math.min(0.05, (now - lastFrame) / 1000);
+            lastFrame = now;
+            animTime += dt;
+
+            if (viewCfg.mode === "2d") {
+                updateVortexDynamics(dt);
+                integrateStreamlines60FPS();
+                renderFlowCanvas();
+            } else {
+                if (threeCtx && threeCtx.wingGroup) {
+                    threeCtx.wingGroup.rotation.y = Math.sin(animTime * 0.35) * 0.08;
+                }
+                render3DFrame();
+            }
+            requestAnimationFrame(tick);
+        }
+
+        window.addEventListener("resize", () => renderGraphCanvas());
+        updateLegendGradient();
+        fetchPrediction(false).then(() => requestAnimationFrame(tick));
+    </script>
+</body>
+
+</html>
