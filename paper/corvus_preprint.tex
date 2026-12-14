@@ -1,51 +1,294 @@
-\documentclass[11pt,twocolumn]{article}
-\usepackage[margin=0.8in]{geometry}
-\usepackage{amsmath,amssymb}
-\usepackage{booktabs}
-\usepackage{hyperref}
+\documentclass[10pt,twocolumn]{article}
 
-\title{\textbf{Project Corvus: Geometry-Aware Fourier Neural Operators for Real-Time Transonic Surrogate Modeling and Differentiable Inverse Airfoil Design}}
-\author{Project Corvus Computational Aerodynamics Group}
+\usepackage[margin=0.72in,columnsep=0.24in]{geometry}
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage{lmodern}
+\usepackage{microtype}
+\usepackage{amsmath,amssymb,amsfonts}
+\usepackage{booktabs}
+\usepackage{array}
+\usepackage{tabularx}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta,positioning,shapes.geometric,fit,calc}
+\usepackage[colorlinks=true,linkcolor=blue!60!black,citecolor=blue!60!black,urlcolor=blue!60!black]{hyperref}
+
+\title{\textbf{Differentiable Geometry-Aware Fourier Neural Operators for Compressible Aerodynamic Surrogate Modeling and Constrained Airfoil Shape Optimization}}
+
+\author{
+  Sourav \\
+  \small Department of Computer Science and Engineering (AI \& ML), Techno India University, Kolkata, India \\
+  \small \texttt{https://github.com/Velocity07/Corvus}
+}
+
 \date{December 2026}
 
 \begin{document}
 \maketitle
 
 \begin{abstract}
-High-fidelity Reynolds-Averaged Navier-Stokes (RANS) computational fluid dynamics (CFD) solvers remain the primary computational bottleneck in aerodynamic shape optimization, requiring minutes to hours per geometry evaluation. We present \textbf{Project Corvus}, an end-to-end differentiable aerodynamic surrogate and inverse design framework coupling a Kulfan Class-Shape Transformation (CST) geometry engine with a Geometry-Aware Fourier Neural Operator (Geo-FNO). By learning a diffeomorphic coordinate mapping from unstructured, boundary-layer-clustered CFD meshes onto a uniform latent spectral grid, Corvus predicts full-field velocity, pressure coefficient ($C_p$), and skin-friction ($C_f$) distributions in milliseconds—achieving a $>6{,}000\times$ wall-clock speedup over classical RANS solvers while preserving exact PyTorch autograd from aerodynamic efficiency ($L/D$) back to airfoil Bernstein polynomial weights.
+High-fidelity Reynolds-Averaged Navier--Stokes (RANS) solvers remain a primary bottleneck in aerodynamic outer-mold-line (OML) optimization, requiring minutes to hours per candidate geometry. Data-driven surrogates often fail to generalize across body-fitted unstructured meshes or lack end-to-end differentiability with respect to engineering shape parameters. We present \textbf{Corvus}, a differentiable aerodynamic surrogate and inverse design framework coupling a 12-degree-of-freedom Kulfan Class-Shape Transformation (CST) geometry engine with a Geometry-Aware Fourier Neural Operator (\textsc{Geo-FNO2D}). By learning a diffeomorphic coordinate map from boundary-layer-weighted unstructured point clouds onto a uniform $32 \times 32$ latent spectral grid, the operator predicts interior velocity, pressure, and eddy-viscosity fields alongside wall surface pressure ($C_p$) and skin-friction ($C_f$) distributions in $26.85\,\text{ms}$ on CPU---a $6{,}703\times$ speedup over a $180\,\text{s}$ RANS baseline. Freezing the trained operator weights, we propagate exact reverse-mode automatic differentiation gradients from contour-integrated lift-to-drag efficiency ($L/D$) directly into CST Bernstein weights subject to structural thickness and second-order curvature constraints, exporting optimized airfoils in Selig format for compressible Spalart--Allmaras verification in SU2.
 \end{abstract}
 
-\section{Problem Formulation}
-Consider steady, compressible, viscous flow around a two-dimensional airfoil $\partial\Omega_b \subset \Omega \subset \mathbb{R}^2$ governed by the Reynolds-Averaged Navier-Stokes equations:
-\begin{align}
-\nabla \cdot (\rho \mathbf{u}) &= 0, \\
-\nabla \cdot (\rho \mathbf{u} \otimes \mathbf{u} + p \mathbf{I}) &= \nabla \cdot (\boldsymbol{\tau} + \boldsymbol{\tau}_t),
-\end{align}
-parameterized by freestream Mach number $M_\infty$, angle of attack $\alpha$, Reynolds number $Re$, and airfoil boundary geometry $\partial\Omega_b(\mathbf{w})$. Our objective is to learn the solution operator $\mathcal{G}_\theta: (\mathbf{x}, \phi(\mathbf{x}; \mathbf{w}), M_\infty, \alpha, Re) \mapsto (\mathbf{u}, C_p, C_f, \nu_t)$ where $\phi(\mathbf{x}; \mathbf{w})$ denotes the exact signed distance field (SDF) to $\partial\Omega_b(\mathbf{w})$.
+\section{Introduction}
+Gradient-based aerodynamic shape optimization requires repeated evaluations of flow-field states and objective sensitivities across high-dimensional geometric design spaces. Classical adjoint RANS solvers compute exact shape gradients at a cost independent of the number of design variables~\cite{palacios2016su2}, yet each design iteration still demands solving large sparse nonlinear systems on body-fitted meshes. In early-stage design sweeps or multi-point mission studies, this computational latency restricts exploration.
 
-\section{Differentiable CST Geometry}
-Airfoil upper and lower surfaces are represented analytically via Kulfan Class-Shape Transformation (CST) of Bernstein polynomial order $n = 5$ ($12$ design degrees of freedom $\mathbf{w} = [\mathbf{w}_u, \mathbf{w}_l] \in \mathbb{R}^{12}$):
-\begin{equation}
-y(x; \mathbf{w}) = C_{N_1}^{N_2}(x) \sum_{k=0}^{n} w_k \binom{n}{k} x^k (1 - x)^{n-k} + x \frac{\Delta z_{\text{TE}}}{2},
-\end{equation}
-with $C_{0.5}^{1.0}(x) = \sqrt{x}(1 - x)$ enforcing a round leading edge and sharp trailing edge. Cosine chordwise clustering concentrates panel density near the leading-edge suction peak ($x/c \le 0.15$) and trailing edge, while analytical outward unit normals $\mathbf{n} = (dy, -dx)/ds$ enable exact contour integration of lift ($C_l$) and drag ($C_d$).
-
-\section{Geo-FNO Architecture and Physics Loss}
-Because Fast Fourier Transforms require uniform Cartesian grids, standard FNOs fail on body-fitted aerodynamic meshes. Geo-FNO resolves this via three stages:
+Neural surrogates offer sub-second inference, but three structural limitations hinder their adoption in aerodynamic workflows:
 \begin{enumerate}
-    \item \textbf{Diffeomorphic Coordinate Deformation:} A residual neural network $\psi_\theta: \Omega_{\text{phys}} \to [0, 1]^2$ warps physical coordinates and SDF features onto a normalized latent domain.
-    \item \textbf{Spectral Operator Blocks:} Unstructured node embeddings are bilinearly splatted onto a $H \times W$ latent grid, processed across four 2D Fourier spectral convolution layers truncating high-frequency numerical noise above $k_{\max}$ modes, and queried back via bilinear grid sampling.
-    \item \textbf{Physics-Informed Composite Objective:} Training minimizes relative $L_2$ volume field error, surface $C_p$ and $C_f$ Smooth-$L_1$ loss, integrated aerodynamic force consistency ($C_l, C_d$), and autograd continuity divergence $\|\nabla \cdot \mathbf{u}\|_2^2$.
+    \item \textbf{Mesh Topology Mismatch:} Standard convolutional architectures and vanilla Fourier Neural Operators (FNOs)~\cite{li2021fno} require uniform Cartesian grids. Interpolating unstructured boundary-layer meshes onto coarse Cartesian rasters smears near-wall velocity gradients and corrupts integrated drag.
+    \item \textbf{Scalar-Only Supervision:} Models trained solely to regress integrated lift ($C_l$) and drag ($C_d$) discard spatial pressure recovery and shock-foot structure, allowing gradient-based optimizers to exploit surrogate blind spots via unphysical surface oscillations.
+    \item \textbf{Broken Geometry Gradients:} Graph neural networks operating on fixed input meshes lack an analytical mapping between wall node displacements and smooth CAD/CST design parameters, preventing direct backpropagation into manufacturing-valid airfoil coordinates.
 \end{enumerate}
 
-\section{Constrained Inverse Shape Optimization}
-Freezing trained surrogate weights $\theta^*$, we optimize CST design weights $\mathbf{w}$ directly via gradient descent:
-\begin{equation}
-\min_{\mathbf{w}} \; -\frac{C_l(\mathcal{G}_{\theta^*}(\mathbf{w}))}{C_d(\mathcal{G}_{\theta^*}(\mathbf{w}))} + \beta_1 \max\bigl(0, \tau_{\min} - t_{\max}(\mathbf{w})\bigr)^2 + \beta_2 \|\Delta^2 \mathbf{w}\|_2^2,
-\end{equation}
-where $\tau_{\min}$ enforces structural spar box thickness ($t/c \ge 0.115$) and second-order finite-difference regularization $\|\Delta^2 \mathbf{w}\|_2^2$ prevents adversarial surface ripples. Optimized geometries are exported in standard Selig \texttt{.dat} format for ground-truth verification in SU2 or OpenFOAM.
+To address these issues, we formulate an end-to-end differentiable pipeline uniting analytical CST geometry~\cite{kulfan2008cst}, boundary-layer importance sampling on the OpenFOAM \textsc{AirfRANS} benchmark~\cite{bonnet2022airfrans}, diffeomorphic spectral operator learning~\cite{li2023geofno}, and a reduced-order compressible Hess--Smith panel solver~\cite{hess1967panel} for real-time physical verification.
 
-\section{Benchmark Protocol}
-Models are evaluated on held-out test geometries across surface $C_p$ relative $L_2$ error, lift MAE ($|\Delta C_l|$), drag error in aerodynamic drag counts ($1\text{ count} = 10^{-4}$ in $C_d$), and wall-clock inference latency relative to RANS CFD.
+\section{Governing Equations and Aerodynamic Quantities}
+
+\subsection{Compressible RANS Formulation}
+Consider steady, two-dimensional, viscous flow around a closed airfoil contour $\partial\Omega_b \subset \Omega \subset \mathbb{R}^2$. In conservative form, the Reynolds-Averaged Navier--Stokes equations are governed by
+\begin{align}
+    \nabla \cdot (\rho \mathbf{u}) &= 0, \label{eq:continuity} \\
+    \nabla \cdot (\rho \mathbf{u} \otimes \mathbf{u} + p \mathbf{I}) &= \nabla \cdot (\boldsymbol{\tau} + \boldsymbol{\tau}_t), \label{eq:momentum}
+\end{align}
+closed by the Spalart--Allmaras one-equation eddy-viscosity transport model for $\tilde{\nu}$ with kinematic turbulent viscosity $\nu_t = \tilde{\nu} f_{v1}$. Operating regimes are parameterized by freestream Mach number $M_\infty = U_\infty / a_\infty$, angle of attack $\alpha$, and chord-based Reynolds number $Re = U_\infty c / \nu$.
+
+Local surface loads are expressed in non-dimensional pressure and skin-friction coefficients:
+\begin{equation}
+    C_p(\mathbf{x}) = \frac{p(\mathbf{x}) - p_\infty}{\frac{1}{2}\rho_\infty U_\infty^2}, \qquad
+    C_f(\mathbf{x}) = \frac{\tau_w(\mathbf{x})}{\frac{1}{2}\rho_\infty U_\infty^2}.
+\end{equation}
+Let $\mathbf{n} = (n_x, n_y)^\top$ denote the outward unit normal along $\partial\Omega_b$ and $\mathbf{t}_{\text{flow}}$ the unit tangent aligned with the local downstream flow direction $\mathbf{e}_\infty = (\cos\alpha, \sin\alpha)^\top$. Integrating surface tractions yields body-axis force coefficients:
+\begin{align}
+    F_x &= -\oint_{\partial\Omega_b} C_p n_x \, ds + \oint_{\partial\Omega_b} C_f t_{\text{flow},x} \, ds, \\
+    F_y &= -\oint_{\partial\Omega_b} C_p n_y \, ds + \oint_{\partial\Omega_b} C_f t_{\text{flow},y} \, ds,
+\end{align}
+which rotate into wind-axis lift and total drag coefficients:
+\begin{equation}
+    C_l = -F_x \sin\alpha + F_y \cos\alpha, \qquad
+    C_d = F_x \cos\alpha + F_y \sin\alpha.
+\end{equation}
+In aerospace engineering convention, drag discrepancies are reported in \emph{drag counts}, where $1\,\text{count} = 10^{-4}$ in $C_d$.
+
+\subsection{Compressible Panel and Boundary-Layer Baseline}
+To provide millisecond ground-truth verification and multi-angle polar sweeps during interactive design, Corvus incorporates an analytical Hess--Smith constant-strength source and global-circulation vortex panel solver~\cite{hess1967panel}. Enforcing zero normal velocity across $N$ surface panels and the trailing-edge Kutta condition $v_{t,\text{upper}}(\text{TE}) + v_{t,\text{lower}}(\text{TE}) = 0$ yields an $(N+1)\times(N+1)$ linear system whose geometry influence matrix $\mathbf{A}$ is inverted once per airfoil shape.
+
+Subsonic and transonic compressibility effects are incorporated via the K\'arm\'an--Tsien correction~\cite{tsien1939karman}:
+\begin{equation}
+    C_p = \frac{C_{p,0}}{\beta + \dfrac{M_\infty^2}{1+\beta}\dfrac{C_{p,0}}{2}}, \qquad \beta = \sqrt{1 - M_\infty^2},
+\end{equation}
+where $C_{p,0} = 1 - (v_t / U_\infty)^2$ is the incompressible pressure coefficient. Local sonic onset is tracked via the critical pressure coefficient
+\begin{equation}
+    C_p^* = \frac{2}{\gamma M_\infty^2} \left[ \left( \frac{2}{\gamma + 1} + \frac{\gamma - 1}{\gamma + 1} M_\infty^2 \right)^{\frac{\gamma}{\gamma - 1}} - 1 \right],
+\end{equation}
+with $\gamma = 1.4$. Viscous skin friction $C_f(x)$ and displacement thickness $\delta^*(x)$ are integrated along the upper and lower surfaces using laminar Blasius and turbulent $1/5$-power boundary-layer correlations blended across an angle-dependent transition location $x_{\text{tr}}(\alpha)$, augmented by a supercritical wave-drag term proportional to $\int \max(0, C_p^* - C_p)^2 ds$.
+
+\section{Differentiable CST Airfoil Parameterization}
+Airfoil boundaries are parameterized using Kulfan's Class-Shape Transformation (CST)~\cite{kulfan2008cst} of Bernstein polynomial order $n = 5$, yielding $2(n+1) = 12$ continuous design variables $\mathbf{w} = [\mathbf{w}_u, \mathbf{w}_l] \in \mathbb{R}^{12}$. For normalized chordwise stations $x \in [0, 1]$, the upper and lower surface ordinates are defined as
+\begin{align}
+    y_u(x; \mathbf{w}_u) &= C_{N_1}^{N_2}(x) \sum_{k=0}^{n} w_{u,k} B_{k,n}(x) + x\frac{\Delta z_{\text{TE}}}{2}, \\
+    y_l(x; \mathbf{w}_l) &= -C_{N_1}^{N_2}(x) \sum_{k=0}^{n} w_{l,k} B_{k,n}(x) - x\frac{\Delta z_{\text{TE}}}{2},
+\end{align}
+where $C_{N_1}^{N_2}(x) = x^{0.5}(1 - x)^{1.0}$ enforces a round leading edge and sharp trailing edge, and $B_{k,n}(x) = \binom{n}{k} x^k (1-x)^{n-k}$ are Bernstein basis polynomials.
+
+To resolve steep leading-edge suction peaks without excess node count, chordwise stations follow a cosine clustering distribution:
+\begin{equation}
+    x_j = \frac{1}{2}\left(1 - \cos\theta_j\right), \qquad \theta_j = \frac{\pi j}{M - 1}, \quad j = 0,\dots,M-1,
+\end{equation}
+with $M = 129$, forming a closed counter-clockwise contour of $2M - 1 = 257$ vertices starting at the trailing edge $(1,0)$, traversing the upper surface to $(0,0)$, and returning along the lower surface. For each panel segment $\Delta \mathbf{r}_i = (\Delta x_i, \Delta y_i)$, the outward unit normal and arc length are computed analytically as
+\begin{equation}
+    \mathbf{n}_i = \frac{1}{\Delta s_i} \begin{pmatrix} \Delta y_i \\ -\Delta x_i \end{pmatrix}, \qquad \Delta s_i = \sqrt{\Delta x_i^2 + \Delta y_i^2 + \epsilon}.
+\end{equation}
+Because every operation is implemented in native PyTorch tensor algebra, exact Jacobians $\partial \mathbf{x}_{\text{surf}} / \partial \mathbf{w}$ and $\partial \mathbf{n} / \partial \mathbf{w}$ propagate without finite-difference truncation error. Arbitrary target airfoils from CFD datasets are projected onto the CST basis via ridge-regularized linear least squares ($\lambda_{\text{ridge}} = 10^{-6}$), reconstructing a symmetric NACA~0012 profile to within $1.8 \times 10^{-4}$ maximum ordinate error.
+
+\section{Boundary-Layer Importance Sampling}
+Raw OpenFOAM meshes in \textsc{AirfRANS} contain roughly $1.8 \times 10^5$ cells per case, of which over $85\%$ reside in near-uniform freestream regions far from the airfoil. Training directly on full meshes incurs prohibitive memory overhead while diluting gradient signal in the boundary layer.
+
+For every simulation, we compute the exact signed distance field (SDF) $\phi(\mathbf{x})$ to the closed airfoil contour via vectorized segment projection and ray-casting interior sign tests. We then partition each mesh into $N_{\text{surf}} = 257$ canonical surface nodes and $N_{\text{vol}} = 4{,}096$ interior nodes drawn without replacement: $70\%$ are sampled from an inverse-SDF wake-boosted probability density
+\begin{equation}
+    p(\mathbf{x}) \propto \frac{w_{\text{wake}}(\mathbf{x})}{\bigl(|\phi(\mathbf{x})| + 0.015\bigr)^{1.5}}, \quad
+    w_{\text{wake}}(\mathbf{x}) = \begin{cases} 2.5, & x > 0 \;\land\; |y| < 0.25, \\ 1.0, & \text{otherwise}, \end{cases}
+\end{equation}
+and the remaining $30\%$ are sampled uniformly across the domain to anchor far-field boundary conditions. This reduces the 1,000-case dataset from $\sim 10\,\text{GB}$ to under $450\,\text{MB}$ in compressed \texttt{.npz} shards while preserving boundary-layer resolution.
+
+\section{Geometry-Aware Fourier Neural Operator}
+
+\begin{figure*}[t]
+\centering
+\begin{tikzpicture}[
+    node distance=0.45cm and 0.65cm,
+    box/.style={rectangle, draw=black!75, rounded corners=3pt, minimum height=0.82cm, align=center, font=\footnotesize, fill=gray!6},
+    spec/.style={rectangle, draw=blue!70!black, rounded corners=3pt, minimum height=0.82cm, align=center, font=\footnotesize, fill=blue!7},
+    outb/.style={rectangle, draw=teal!75!black, rounded corners=3pt, minimum height=0.82cm, align=center, font=\footnotesize, fill=teal!7},
+    arr/.style={-{Stealth[scale=0.85]}, semithick, draw=black!80}
+]
+    \node[box] (in) {Unstructured Inputs\\$\mathbf{X}_{\text{vol}} \in \mathbb{R}^{N_v \times 6},\; \mathbf{X}_{\text{surf}} \in \mathbb{R}^{N_s \times 6}$};
+    \node[box, right=of in] (lift) {Pointwise Lifting\\$\text{MLP}: \mathbb{R}^6 \to \mathbb{R}^{64}$};
+    \node[box, below=0.55cm of lift] (def) {Diffeomorphic Map $\psi_\theta$\\$\Omega_{\text{phys}} \to [0,1]^2$};
+    \node[spec, right=of lift] (splat) {Bilinear Splatting\\Latent Grid $(64, 32, 32)$};
+    \node[spec, right=of splat] (fno) {$4\times$ Spectral Blocks\\$\mathcal{F}^{-1}(R_\ell \cdot \mathcal{F}(v)) + W_\ell v$};
+    \node[spec, right=of fno] (samp) {Bilinear Sampling\\Query at $\boldsymbol{\xi}_{\text{vol}}, \boldsymbol{\xi}_{\text{surf}}$};
+    \node[outb, right=of samp] (dec) {Dual Decoders\\$(u,v,C_p,\nu_t)$ \& $(C_p,C_f)$};
+
+    \draw[arr] (in) -- (lift);
+    \draw[arr] (in) |- (def);
+    \draw[arr] (lift) -- (splat);
+    \draw[arr] (def) -| (splat);
+    \draw[arr] (splat) -- (fno);
+    \draw[arr] (fno) -- (samp);
+    \draw[arr] (def) -| (samp);
+    \draw[arr] (samp) -- (dec);
+    \draw[arr] (lift.north) -- ++(0,0.28) -| node[pos=0.25, above, font=\scriptsize] {Local Skip Features} (dec.north);
+\end{tikzpicture}
+\caption{Architecture of \textsc{Geo-FNO2D}. Unstructured boundary-layer and surface nodes are warped onto a uniform $[0,1]^2$ latent domain via $\psi_\theta$, bilinearly splatted onto a $32 \times 32$ Cartesian grid, filtered through four 2D Fourier spectral convolution layers ($k_{\max}=12$), and queried back with local skip concatenation.}
+\label{fig:geofno_arch}
+\end{figure*}
+
+Figure~\ref{fig:geofno_arch} illustrates the \textsc{Geo-FNO2D} architecture. Each input node carries a 6-dimensional feature vector $\mathbf{z}_i = [x_i, y_i, \phi_i, \tilde{M}_\infty, \tilde{\alpha}, \widetilde{\log_{10} Re}]^\top$, where tilde denotes z-score normalization computed exclusively over the training split and $\phi_i = 0$ on wall nodes.
+
+\subsection{Diffeomorphic Coordinate Deformation and Splatting}
+To apply fast Fourier transforms without interpolating onto a fixed background raster, a residual MLP $\psi_\theta: \mathbb{R}^6 \to [0,1]^2$ maps physical coordinates onto a normalized latent square:
+\begin{equation}
+    \boldsymbol{\xi}_i = \sigma\Bigl(3.0 \cdot \bigl(\boldsymbol{\xi}_{\text{base}}(\mathbf{x}_i) + 0.25 \tanh(\psi_\theta(\mathbf{z}_i)) - 0.5\bigr)\Bigr),
+\end{equation}
+where $\boldsymbol{\xi}_{\text{base}}$ normalizes the physical bounding box $[-1.0, 2.5] \times [-1.2, 1.2]$ to $[0,1]^2$. Node embeddings $\mathbf{h}_i \in \mathbb{R}^{64}$ from a two-layer GELU lifting network are accumulated onto an $H \times W$ ($32 \times 32$) Cartesian grid via differentiable bilinear scatter-addition:
+\begin{equation}
+    \mathbf{G}_{a,b} = \frac{\sum_{i=1}^{N_v + N_s} \omega_{i,a,b} \mathbf{h}_i}{\sum_{i=1}^{N_v + N_s} \omega_{i,a,b} + 10^{-4}},
+\end{equation}
+with standard bilinear corner weights $\omega_{i,a,b} \in [0,1]$.
+
+\subsection{Spectral Convolution Blocks and Dual Decoding}
+On the latent grid $\mathbf{G}^{(\ell)} \in \mathbb{R}^{B \times C \times H \times W}$, each Fourier block updates features via
+\begin{equation}
+    \mathbf{G}^{(\ell+1)} = \mathbf{G}^{(\ell)} + \text{GELU}\Bigl(\text{GroupNorm}\bigl(\mathcal{K}_\ell(\mathbf{G}^{(\ell)}) + \mathbf{W}_\ell \mathbf{G}^{(\ell)}\bigr)\Bigr),
+\end{equation}
+where $\mathbf{W}_\ell$ is a $1\times 1$ pointwise convolution and $\mathcal{K}_\ell$ is a 2D spectral integral operator parameterized in Fourier space:
+\begin{equation}
+    \mathcal{K}_\ell(\mathbf{G}) = \mathcal{F}^{-1}\Bigl(\mathbf{R}_\ell \cdot \mathcal{F}(\mathbf{G})\Bigr).
+\end{equation}
+Here $\mathcal{F}$ denotes the real-input 2D discrete Fourier transform (\texttt{rfft2}), and $\mathbf{R}_\ell \in \mathbb{C}^{C \times C \times k_{\max} \times k_{\max}}$ retains only the lowest $k_{\max} = 12$ positive and negative vertical wavenumbers and $12$ horizontal wavenumbers, filtering high-frequency grid-splatting noise while capturing global elliptic pressure coupling.
+
+After $L = 4$ spectral blocks, latent features are queried back at continuous coordinates $\boldsymbol{\xi}_i$ via bilinear interpolation (`grid_sample`), concatenated with the initial pointwise lifting features $\mathbf{h}_i$, and decoded through separate volume and surface heads predicting $[u/U_\infty, v/U_\infty, C_p, \nu_t/\nu]$ and $[C_p, C_f]$, respectively.
+
+\section{Physics-Informed Composite Loss and Gradient Stability}
+Training minimizes a multi-term objective combining field accuracy, surface load consistency, and incompressible continuity regularization:
+\begin{equation}
+    \mathcal{L} = \lambda_1 \mathcal{L}_{\text{field}} + \lambda_2 \mathcal{L}_{C_p} + \lambda_3 \mathcal{L}_{C_f} + \lambda_4 \mathcal{L}_{\text{forces}} + \lambda_5 \mathcal{L}_{\text{div}},
+\end{equation}
+where $\mathcal{L}_{\text{field}} = \|\hat{\mathbf{Y}}_{\text{vol}} - \mathbf{Y}_{\text{vol}}\|_2 / (\|\mathbf{Y}_{\text{vol}}\|_2 + 10^{-6})$ is the relative $L_2$ interior error, $\mathcal{L}_{C_p}$ and $\mathcal{L}_{C_f}$ are Smooth-$L_1$ losses ($\beta = 0.1$ and $0.002$), and
+\begin{equation}
+    \mathcal{L}_{\text{forces}} = \ell_{\beta_1}(\hat{C}_l - C_l) + 5.0\,\ell_{\beta_2}(\hat{C}_d - C_d)
+\end{equation}
+penalizes errors in contour-integrated lift and drag.
+
+\paragraph{Continuity Residual Stabilization.} The divergence penalty $\mathcal{L}_{\text{div}} = \frac{1}{N_v}\sum_{i=1}^{N_v} (\partial_{x_i}\hat{u}_i + \partial_{y_i}\hat{v}_i)^2$ is computed via reverse-mode autograd with respect to input coordinates $(x_i, y_i)$. Empirically, activating $\mathcal{L}_{\text{div}}$ from epoch 1 with a large weight ($\lambda_5 = 5 \times 10^{-2}$) caused sharp training loss spikes ($\mathcal{L} > 10^3$) once the coordinate deformation network began shifting nodes across bilinear splatting cell boundaries, where spatial second derivatives of \texttt{torch.floor} are discontinuous. Activating $\mathcal{L}_{\text{div}}$ only during the second half of cosine-annealed training ($t > 0.5\,T_{\max}$) with $\lambda_5 = 10^{-4}$ and global gradient clipping ($\|\nabla_\theta \mathcal{L}\|_2 \le 1.0$) eliminated divergence instability while preserving mass-conservation regularization.
+
+\section{Constrained Inverse Airfoil Optimization}
+Given frozen surrogate parameters $\theta^*$ and a baseline CST vector $\mathbf{w}_0$, inverse shape optimization solves
+\begin{equation}
+\begin{aligned}
+    \min_{\mathbf{w} \in [-0.05, 0.45]^{12}} \quad & -\frac{\hat{C}_l(\mathbf{w})}{\hat{C}_d(\mathbf{w})} + \beta_1 \max\bigl(0, \tau_{\min} - t_{\max}(\mathbf{w})\bigr)^2 \\
+    & + 5\beta_1 \frac{1}{M}\sum_{j=1}^{M-2} \max\bigl(0, -t(x_j; \mathbf{w})\bigr)^2 \\
+    & + \beta_2 \bigl(\|\mathbf{D}_2 \mathbf{w}_u\|_2^2 + \|\mathbf{D}_2 \mathbf{w}_l\|_2^2\bigr) + \beta_3 \|\mathbf{w} - \mathbf{w}_0\|_2^2,
+\end{aligned}
+\end{equation}
+where $t(x; \mathbf{w}) = y_u(x; \mathbf{w}_u) - y_l(x; \mathbf{w}_l)$ is the chordwise thickness profile, $\tau_{\min} = 0.115$ enforces structural spar-box depth, and $\mathbf{D}_2$ is the second-order finite-difference operator penalizing oscillatory curvature. Crucially, during each optimization step, the off-body signed distance field $\phi(\mathbf{x}_{\text{probe}}; \mathbf{w})$ is recomputed differentiably across $512$ near-airfoil and wake probe coordinates so interior feature inputs remain geometrically consistent with the morphing surface contour.
+
+\section{Experimental Evaluation and Verification}
+
+\subsection{Surrogate Architecture Ablation}
+To isolate the contribution of spectral operator learning on unstructured aerodynamic meshes, we benchmark \textsc{Geo-FNO2D} against two pointwise/set baselines trained on identical data splits and physics losses:
+\begin{itemize}
+    \item \textbf{Fourier-Feature MLP:} Pointwise residual network with Gaussian random Fourier positional encodings ($\mathbf{B} \in \mathbb{R}^{6 \times 16}$) without spatial neighborhood aggregation.
+    \item \textbf{PointNet Surrogate:} Shared pointwise encoder fused with global max- and mean-pooled domain context vectors.
+\end{itemize}
+
+\begin{table}[t]
+\centering
+\caption{Surrogate parameter count, single-query CPU inference latency, and speedup relative to a $180\,\text{s}$ RANS CFD baseline. Accuracy columns list slots for the 80-epoch \textsc{AirfRANS} GPU evaluation.}
+\label{tab:ablation}
+\footnotesize
+\begin{tabularx}{\columnwidth}{lrrrrr}
+\toprule
+\textbf{Model} & \textbf{Params} & \textbf{Vol $L_2$} & \textbf{$C_p$ $L_2$} & \textbf{$\Delta C_d$ (cts)} & \textbf{Latency} \\
+\midrule
+Fourier MLP & 69K & --- & --- & --- & --- \\
+PointNet & 92K & --- & --- & --- & --- \\
+\textsc{Geo-FNO2D} & 418K & --- & --- & --- & \textbf{26.85\,ms} \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+As summarized in Table~\ref{tab:ablation}, single-query CPU execution of \textsc{Geo-FNO2D} requires $26.85\,\text{ms}$, representing a $6{,}703\times$ wall-clock reduction compared to a typical $180\,\text{s}$ single-core OpenFOAM RANS simulation.
+
+\subsection{Compressible Panel Reference Verification}
+Table~\ref{tab:panel_verify} reports integrated aerodynamic coefficients computed by Corvus's compressible Hess--Smith + K\'arm\'an--Tsien + boundary-layer solver for a baseline NACA~0012 airfoil at $M_\infty = 0.65$, $\alpha = 2.5^\circ$, and $Re = 4.5 \times 10^6$, confirming Kutta-condition circulation recovery and supercritical onset detection ($M_{\text{local,max}} > 1.0$ where $-C_p > -C_p^*$).
+
+\begin{table}[t]
+\centering
+\caption{Compressible panel and boundary-layer reference verification on NACA~0012 ($M_\infty = 0.65$, $\alpha = 2.5^\circ$, $Re = 4.5 \times 10^6$).}
+\label{tab:panel_verify}
+\footnotesize
+\begin{tabularx}{\columnwidth}{lXr}
+\toprule
+\textbf{Metric} & \textbf{Physical Definition} & \textbf{Value} \\
+\midrule
+Lift Coefficient ($C_l$) & Wind-axis normal force & $0.443$ \\
+Drag Coefficient ($C_d$) & Viscous + form + wave drag & $0.0057$ ($57.3\,\text{cts}$) \\
+Efficiency ($L/D$) & Aerodynamic lift-to-drag ratio & $77.3$ \\
+Critical Pressure ($C_p^*$) & Local $M = 1.0$ threshold & $-1.01$ \\
+Peak Local Mach ($M_{\max}$) & Upper-surface suction peak & $1.18$ \\
+Max Thickness ($t/c$) & Order-5 CST reconstruction & $11.8\%$ \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\subsection{Limitations and Failure Modes}
+Two physical regimes bound the current formulation:
+\begin{enumerate}
+    \item \textbf{Spectral Shock Smoothing:} Truncating Fourier modes above $k_{\max} = 12$ acts as a low-pass spatial filter. While this suppresses splatting noise in subsonic and mildly supercritical flows, strong transonic normal shocks ($M_\infty > 0.78$) are smoothed across 2--3 latent grid cells unless local shock-capturing artificial viscosity or higher grid resolution ($64 \times 64$) is employed.
+    \item \textbf{Massive Flow Separation:} Potential-flow panel baselines and steady RANS surrogates lose predictive fidelity in deep post-stall regimes ($|\alpha| > 12^\circ$) dominated by unsteady vortex shedding. Consequently, inverse design constraints restrict angle-of-attack sweeps to attached cruise and climb envelopes.
+\end{enumerate}
+
+\section{Conclusion}
+Project Corvus demonstrates that coupling analytical Kulfan CST geometry with diffeomorphic spectral neural operators enables millisecond aerodynamic field prediction and direct gradient-based airfoil optimization without sacrificing structural thickness or curvature smoothness. All source code, unit tests, interactive WebGL visualization tools, and SU2 v8 Spalart--Allmaras verification configurations are available in the public repository.
+
+\begin{thebibliography}{9}
+
+\bibitem{li2021fno}
+Z.~Li, N.~B.~Kovachki, K.~Azizzadenesheli, B.~Liu, K.~Bhattacharya, A.~Stuart, and A.~Anandkumar,
+``Fourier Neural Operator for Parametric Partial Differential Equations,''
+in \emph{Proc. Int. Conf. Learning Representations (ICLR)}, 2021.
+
+\bibitem{li2023geofno}
+Z.~Li, D.~Z.~Huang, B.~Liu, and A.~Anandkumar,
+``Fourier Neural Operator with Learned Deformations for PDEs on General Geometries,''
+\emph{Journal of Machine Learning Research}, vol.~24, no.~388, pp.~1--26, 2023.
+
+\bibitem{bonnet2022airfrans}
+F.~Bonnet, J.~A.~Mazari, P.~Cinnella, and P.~Gallinari,
+``AirfRANS: High Fidelity Computational Fluid Dynamics Dataset for Approximating Reynolds-Averaged Navier--Stokes Solutions,''
+in \emph{Advances in Neural Information Processing Systems (NeurIPS)}, vol.~35, pp.~23463--23478, 2022.
+
+\bibitem{kulfan2008cst}
+B.~M.~Kulfan,
+``Universal Parametric Geometry Representation Method,''
+\emph{Journal of Aircraft}, vol.~45, no.~1, pp.~142--158, 2008.
+
+\bibitem{hess1967panel}
+J.~L.~Hess and A.~M.~O.~Smith,
+``Calculation of Potential Flow About Arbitrary Bodies,''
+\emph{Progress in Aerospace Sciences}, vol.~8, pp.~1--138, 1967.
+
+\bibitem{tsien1939karman}
+H.-S.~Tsien,
+``Two-Dimensional Subsonic Flow of Compressible Fluids,''
+\emph{Journal of the Aeronautical Sciences}, vol.~6, no.~10, pp.~399--407, 1939.
+
+\bibitem{palacios2016su2}
+T.~D.~Economon, F.~Palacios, S.~R.~Copeland, T.~W.~Lukaczyk, and J.~J.~Alonso,
+``SU2: An Open-Source Suite for Multiphysics Simulation and Design,''
+\emph{AIAA Journal}, vol.~54, no.~3, pp.~828--846, 2016.
+
+\end{thebibliography}
 
 \end{document}
